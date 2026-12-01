@@ -74,6 +74,7 @@ author/state/
 /scripts/tt_pin_check.py
 /scripts/check_mutable_reads.py
 /scripts/worktree_cleanup.sh
+/scripts/evidence.py
 /schemas/docops-impact-report.schema.json
 /schemas/docops-policy.schema.json
 /schemas/docops-result.schema.json
