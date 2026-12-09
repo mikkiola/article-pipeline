@@ -8,7 +8,7 @@ Article Pipeline is a set of Python components, not a hosted service. It is buil
 
 ## Why it exists
 
-Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each cited fact back to its source record, and blocks publishing when a source's integrity check fails. The design goal is a regular public record of real work with no manual copy-and-paste step.
+Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each cited fact back to its source record, and excludes a unit whose source fails the integrity check. Publishing continues from the remaining eligible units, and stops only when none remain (`strategy_layer/pre_filter.py`, ADR-0067). The design goal is a regular public record of real work with no manual copy-and-paste step.
 
 ## What works today
 
@@ -20,7 +20,7 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 202
 | Evidence package (search-backed claim checking) | `evidence_package/` | Implemented; pilot-scale results only |
 | Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector. `strategy_layer/adapters/` holds one adapter, for Collector; a Brain adapter is not built (`docs/ARCHITECTURE.md`). Import boundary enforced in CI |
 | Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
-| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real posts were published from the private runtime repository |
+| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real LinkedIn posts were published by manual runs on 2026-09-24 and a scheduled run on 2026-09-26, per `docs/ARCHITECTURE.md`. Later scheduled runs in the private runtime repository concluded `success`, but the posts and registry records there were not checked |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
 | Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
 | Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled in GitHub when `docs/ARCHITECTURE.md` last checked (2026-10-08) |

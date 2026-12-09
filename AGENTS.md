@@ -35,7 +35,7 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 
 ## Rules for changes
 
-- Do not push without the Owner's permission. Do not make live calls to LinkedIn, Anthropic, Linkup or Google APIs without the Owner's approval: they cost money or publish under a real account. The tests mock them.
+- Do not push without the Owner's permission. Ask the Owner before any operation that can bill money or publish under a real account, such as a live call to the LinkedIn, Anthropic, Linkup or Google APIs (WR-20 in [universal rules](docs/tooltempest/universal-rules.md)). Do not run a production entry point or call a live service to verify an instruction-only change (WR-16 in the same file). The tests mock these calls.
 - Do not add secrets, personal data, absolute home paths or e-mail addresses; the pre-push hook scans the pushed commits for secrets, and `docs/adr/0038-local-fs-path-detection-gate.md` defines a local-path gate.
 - Do not import across the strategy-layer boundary in `pyproject.toml` (import-linter contract).
 - Do not describe `quality_gate/`, `platform_adapter/` or `experiment_log/` as working: they are empty placeholders.
@@ -47,4 +47,4 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 - `docs/ARCHITECTURE.md` lags the code (for example `habr_draft/` is not listed). Verify against the code before quoting it.
 - Tests were not run in the session that wrote this file; treat counts as unverified until you run them.
 - Strategy layer has only a Collector adapter; Brain notes enter through `claim_extraction/`. Do not describe other input sources as working.
-- Run mode today is GitHub Actions in the private runtime repository; there is no plain-command mode.
+- Scheduled runs happen through GitHub Actions in the private runtime repository. CLI entry points also exist (`linkedin_publisher/daily_publish.py`, `author/daily_linkedin_author.py`); a local end-to-end run was not verified.
