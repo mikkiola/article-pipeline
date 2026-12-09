@@ -10,8 +10,6 @@ ROOT = Path(__file__).resolve().parent.parent
 for sub in ("", "strategy_layer", "strategy_layer/adapters", "author"):
     sys.path.insert(0, str(ROOT / sub) if sub else str(ROOT))
 
-import pytest  # noqa: E402
-
 from habr_draft import prompts  # noqa: E402
 from habr_draft.config import ARules, AllowListEntry, Budget, HabrConfig  # noqa: E402
 from habr_draft.fragments import FetchResult  # noqa: E402
