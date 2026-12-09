@@ -16,9 +16,8 @@ here explicitly.
 
 ## Context & Constraints
 
-The owner's personal knowledge graph contains an atom stating "an
-article is a byproduct of graph evolution," which conflicts with a
-strict one-atom-to-one-article assumption — but building the full
+A Brain atom conflicts with a strict one-atom-to-one-article
+assumption — but building the full
 subgraph version first would mean designing against an undefined target,
 since "subgraph" itself (cluster? MOC? semantic grouping?) had not yet
 been decided. Starting narrow lets the pilot surface whether the
@@ -65,5 +64,4 @@ show systemic context loss. No other document currently states
 explicitly that this reversal condition has fired; this record makes
 that connection explicit.
 
-**Source.** Cross-check against the owner's personal knowledge graph, plus explicit
-owner decision.
+**Source.** Cross-check against a Brain atom, plus explicit owner decision.
