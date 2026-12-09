@@ -90,3 +90,6 @@ author/state/
 /scripts/.tooltempest-stage.*
 /schemas/.tooltempest-stage.*
 /..tooltempest.receipt.json.tmp.*
+
+# Claude Code per-machine settings (hold local absolute paths)
+.claude/settings.local.json
