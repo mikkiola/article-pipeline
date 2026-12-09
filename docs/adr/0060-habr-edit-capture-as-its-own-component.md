@@ -89,9 +89,11 @@ philosophy, applied here, is for.
 
 - `habr_edit_capture/output/` lives on its own branch, `habr-edit-capture-data` — same
   reasoning as ADR-0055's `registry-data`: this component's own scheduled workflow
-  (`habr-edit-capture.yml`) writes it, `main` is branch-protected, and a workflow's bot
-  identity has no admin bypass (ADR-0039). `HABR_EDIT_CAPTURE_OUTPUT_DIR` follows
-  `publication_registry/writer.py`'s own `REGISTRY_OUTPUT_DIR` naming convention.
+  (`habr-edit-capture.yml`; removed from the tree on 2026-12-09, shown by
+  `git log --diff-filter=D --oneline -- .github/workflows/habr-edit-capture.yml`) wrote it,
+  `main` is branch-protected, and a workflow's bot identity has no admin bypass (ADR-0039).
+  `HABR_EDIT_CAPTURE_OUTPUT_DIR` follows `publication_registry/writer.py`'s own
+  `REGISTRY_OUTPUT_DIR` naming convention.
 - A future consumer of `habr_edit_capture/output/` (Weekly, M6, not yet started) reads
   `has_changes` directly rather than re-deriving it from `diff`.
 - This ADR does not design Weekly's own `evidence[]` consumption contract — M6 is not yet

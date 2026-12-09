@@ -3270,10 +3270,13 @@ confirmed facts standing on FR17's own path, not the whole story: (1) this entry
 — no cron/workflow/CLI triggers it on any cadence, confirmed by zero Habr-related
 `.github/workflows/` entries; (3) separately again, `send_habr_draft()` itself has zero real
 call sites anywhere in this codebase, confirmed by direct grep — true independent of whether
-(1) or (2) ever get fixed; (4) `habr-edit-capture.yml`'s own schedule is real but would fail if
-triggered today — no `HABR_DRIVE_SERVICE_ACCOUNT_KEY_JSON`/`HABR_DRIVE_ROOT_FOLDER_ID` secret
-exists, confirmed via `gh secret list`, and the owner hasn't shared her Drive folder with a
-service account that doesn't exist yet. Gaps (2)/(3)/(4) are **not** filed as their own
+(1) or (2) ever get fixed; (4) no workflow in this repository runs `habr_edit_capture/`
+(`habr-edit-capture.yml` was removed from the tree on 2026-12-09; `git grep -n -i
+habr_edit_capture -- .github` prints nothing; gap (4) updated in place on that date, a fact
+change only); separately, no `HABR_DRIVE_SERVICE_ACCOUNT_KEY_JSON`/`HABR_DRIVE_ROOT_FOLDER_ID`
+secret existed, confirmed via `gh secret list` when this note was written and not re-checked,
+and the owner hasn't shared her Drive folder with a service account that doesn't exist yet.
+Gaps (2)/(3)/(4) are **not** filed as their own
 `[B-NNN]` entries — each is a narrow, concrete fact about FR17's/M4's own already-written
 code and configuration, not a separate body of investigation or an owner decision requiring
 its own tracked task; all three are now stated directly, in full, in `SPEC.md`'s own FR17
