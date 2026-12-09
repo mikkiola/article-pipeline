@@ -17,7 +17,7 @@ paired experiment (per ADR-0029's reversal condition).
 ## Context & Constraints
 
 The paired experiment (context_layer/experiment_20260816_D025_paired
-.json), run per context_layer/D-025_experimental_brief_DRAFT.md's
+.json, removed from the tree on 2026-12-09), run per context_layer/D-025_experimental_brief_DRAFT.md's
 resolved design (paired per-Claim comparison, fixed 0/1/2 rubric, new
 control run in the same session — not the historical run), found:
 Russian run mean Δ = 0.2 (no clear signal per DRAFT Section 7's
@@ -95,7 +95,8 @@ within either language's query.
 
 ## Confirmation & Revisit
 
-Confirmed by direct experiment — context_layer/experiment_20260816_
+Confirmed by direct experiment (artifact removed from the tree on
+2026-12-09, kept in Git history) — context_layer/experiment_20260816_
 D025_paired.json, paired design per context_layer/D-025_experimental
 _brief_DRAFT.md (Sections 4, 5, 7), 20 total search requests across
 both language runs, full-page reads used for scoring where relevant
@@ -106,7 +107,8 @@ experiment (same design) shows the _03/_04-type regression no longer
 occurs, and/or shows a clearly positive mean Δ once the identified
 failure mechanism is removed.
 
-**Source.** context_layer/experiment_20260816_D025_paired.json (this experiment);
+**Source.** context_layer/experiment_20260816_D025_paired.json (this experiment;
+removed from the tree on 2026-12-09, kept in Git history);
 context_layer/D-025_experimental_brief_DRAFT.md (the experimental
 design this ADR's finding is based on); ADR-0025 (original hypothesis);
 ADR-0029 (confound correction, reversal condition this experiment

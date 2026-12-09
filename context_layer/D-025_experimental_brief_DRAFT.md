@@ -4,6 +4,10 @@
 This document is not an architectural decision and does not override
 ADR-0025 or ADR-0029.
 
+Note (2026-12-09): the run files and experiment artifacts this draft names
+(`evidence_run_*.json`, `experiment_*.json`) were removed from the tree and
+remain in Git history.
+
 This is an experimental-design draft, not an ADR and not a decision
 record. Its purpose is to preserve the current experimental-design
 reasoning for the follow-up D-025 experiment between sessions, without
@@ -187,8 +191,8 @@ validated general theory of what makes sources credible).
 
 Any re-scoring of the historical control run (Section 4) produces a
 new artifact — it does not edit, overwrite, or supersede
-`evidence_run_20260813T114717.json` in place. The historical file and
-its recorded `status` values remain untouched, consistent with this
+`evidence_run_20260813T114717.json` in place. The historical file (since removed from the tree, see the note at the top) and
+its recorded `status` values remained untouched, consistent with this
 project's Immutable Lineage principle (the same principle governing
 `pilot_run_*.json` and `evidence_run_*.json` elsewhere in this
 project). The exact form of the new artifact (naming, location,

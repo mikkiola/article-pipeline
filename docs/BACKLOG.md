@@ -75,7 +75,9 @@ No open items remain — the isolated D-025 causal-question experiment
       score-based cascade (English first, Russian fallback if score <
       2) into build_search_query()/run_searches(). Not started.
       Control-query translation table landed in commit 672a8d4 — cascade
-      logic and treatment-query coverage still not implemented.
+      logic and treatment-query coverage still not implemented. The
+      table's pilot entries were removed from the tree on 2026-12-09;
+      `QUERY_TRANSLATIONS_RU_EN` is now empty.
 - [ ] [B-002] Migrate Atom Selector and `graph_reader.py` from vendored copies
       into this repo as the single source of truth (currently
       duplicated with `brain.git`). Confirm after migration that
@@ -99,6 +101,7 @@ No open items remain — the isolated D-025 causal-question experiment
       fresh clone.
 - [ ] [B-005] Investigate atom tag quality / disambiguation: the D-025 paired
       experiment (context_layer/experiment_20260816_D025_paired.json,
+      removed from the tree on 2026-12-09, kept in Git history;
       Claim `20260811T165911_03`) found a concrete failure mechanism —
       a tag ("доверие") that means interpersonal/epistemic trust in
       the atom's own sense got matched by search-query enrichment into
@@ -119,7 +122,7 @@ No open items remain — the isolated D-025 causal-question experiment
       "trust" drift the query away from a correct source for Claim
       `_04` (Δ = -2, losing a CHI 2024 paper), but the real production
       Russian rerun that produced M5's actual verified result for the
-      same Claim (`evidence_run_20260815T150904.json`) used the same
+      same Claim (`evidence_run_20260815T150904.json`, removed from the tree) used the same
       tag ("доверие") and its own log note states the context terms
       "reinforced the correct thematic direction" rather than causing
       drift — the effect is language/context-dependent, not a fixed
@@ -2242,7 +2245,8 @@ Found: 2026-08-28, Strategy Layer M5 real-data validation run (commit
 condition as Strategy Layer's one v1 gate specifically because it was
 "the one condition already observed on 100% of real runs to date" —
 grounded in Evidence Package's original 5/5 unverifiable pilot result
-(`evidence_run_20260813T114717.json`). M5's real-data run used the
+(`evidence_run_20260813T114717.json`; both evidence_run files named here were
+removed from the tree on 2026-12-09 and remain in Git history). M5's real-data run used the
 more current `evidence_run_20260815T150904.json` (a context_layer
 Milestone 4 rerun, commit `2b7c8a6` — see this entry's update to
 `docs/ARCHITECTURE.md`'s Evidence Package row) and produced a verdict

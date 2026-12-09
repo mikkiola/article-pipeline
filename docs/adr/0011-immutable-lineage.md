@@ -48,7 +48,9 @@ Implemented and confirmed on real data twice: Claim Extraction
 longer in the tree: they were removed on 2026-12-09 and remain in Git
 history. The command
 `git log --diff-filter=D --oneline -- 'claim_extraction/output/pilot_run_*.json'`
-lists the removing commit. A deliberate repeat write with the same run ID
+lists the removing commit. The `evidence_run_*.json` files named in this
+record were removed the same way, on 2026-12-09; the same command with
+`'evidence_package/output/evidence_run_*.json'` lists the removing commit. A deliberate repeat write with the same run ID
 raises `FileExistsError`; file modification time does not change.
 
 ## Confirmation & Revisit

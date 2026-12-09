@@ -132,7 +132,8 @@ experiment run so far.
 Confirmed by direct inspection of
 `evidence_package/output/_m4_staging_20260813T114717.json` (recovered
 raw result list from the original run) against
-`evidence_package/output/evidence_run_20260815T150904.json` and the
+`evidence_package/output/evidence_run_20260815T150904.json` (removed from
+the tree on 2026-12-09, kept in Git history) and the
 in-session raw result capture from the 2026-08-15 re-run: AdIndex.ru's
 URL present in both, at position 6/20 (old) and 9/20 (new).
 `requests_used` and `search_backend.py` confirmed identical across both
@@ -147,7 +148,9 @@ text, and reports a result under that controlled design. Redesigning
 that experiment is out of scope for this record.
 
 **Source.** `context_layer/experiment_20260815_context_fix.json` (Milestone 4's
-experiment artifact); `evidence_package/output/_m4_staging_20260813T114717.json`
+experiment artifact; removed from the tree on 2026-12-09 and kept in Git
+history, as are `evidence_run_20260815T150904.json` and
+`evidence_run_20260813T114717.json` cited above); `evidence_package/output/_m4_staging_20260813T114717.json`
 (the recovered raw result set that made this audit possible); commit
 `2b7c8a6` (Milestone 4, whose commit message's causal framing this ADR
 corrects); ADR 0025 (the original context-loss hypothesis this
