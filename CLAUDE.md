@@ -14,13 +14,15 @@ Its rules are binding. The file is installed from the pin; if it is absent, run
 repository root:
 
 ```bash
-( set -eu; D=$(mktemp -d "${TMPDIR:-/tmp}/tooltempest.XXXXXX"); trap 'rm -rf "$D"' EXIT; R=$(python3 -c 'import json; print(json.load(open(".tooltempest.lock"))["repository"])'); C=$(python3 -c 'import json; print(json.load(open(".tooltempest.lock"))["commit"])'); git clone -q --no-checkout "$R" "$D"; git -C "$D" checkout -q --detach "$C"; python3 "$D/scripts/tooling.py" materialize --root . --source "$D" --apply )
+./bootstrap.sh
 ```
 
-It clones the `repository` named in `.tooltempest.lock` into a new temporary
-directory, checks out the lock's `commit` there, installs from that checkout, and
-removes the directory on exit. Its exit status is that of `materialize`; it fails
-if the commit is absent from the repository. No local ToolTempest clone is used.
+The script reads `.tooltempest.lock`, installs the pinned ToolTempest files from
+a temporary clean clone that it removes on exit (or from a local ToolTempest
+checkout at the pinned commit, given as its argument), fetches the pinned commit
+into the cache `~/.cache/tooltempest/repo` when it is absent, runs
+`scripts/tooling.py verify`, and installs the Git hooks. It exits non-zero at the
+first failing step. Run it again after every repin.
 Project rules are in
 [CONSTITUTION](docs/CONSTITUTION.md); [SPEC](SPEC.md) is the bounded
 implementation contract. This file routes to these sources. The working rules

@@ -33,7 +33,9 @@ from the commit pinned in `.tooltempest.lock` and are not tracked. A fresh clone
 therefore lacks them, including `scripts/tooling.py`, and its `.git/hooks` holds
 no hooks yet; the last step below installs them. Once installed, the hooks block
 every commit and every push that carries ref updates for as long as those files
-are missing, and the checks that import them fail. From the repository root:
+are missing, and the checks that import them fail. `./bootstrap.sh` runs these
+steps in one command (see [CLAUDE.md](CLAUDE.md)). By hand, from the repository
+root:
 
 ```bash
 tt="$HOME/src/tooltempest"   # any directory outside this repository
