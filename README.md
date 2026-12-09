@@ -1,6 +1,6 @@
 # Article Pipeline
 
-**An evidence-grounded content pipeline: it turns real engineering activity (commit data, knowledge-graph notes) into LinkedIn and Habr article drafts, checks each claim against its source, and records what was published.**
+**An evidence-grounded content pipeline: it turns recorded engineering activity into LinkedIn post drafts (today: Collector commit data), ties each cited fact to a source record, and records what was published.** Citations are checked against the offered facts; the pipeline does not prove that the prose is semantically supported by them.
 
 Article Pipeline is a set of Python components, not a hosted service. It is built for one author's own publishing, and this repository holds the reusable product code. The author's accounts, credentials and scheduled runs live in a separate private runtime repository.
 
@@ -8,7 +8,7 @@ Article Pipeline is a set of Python components, not a hosted service. It is buil
 
 ## Why it exists
 
-Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each statement back to its source, and refuses to publish when the source cannot be verified. The design goal is a regular public record of real work with no manual copy-and-paste step.
+Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each cited fact back to its source record, and blocks publishing when a source's integrity check fails. The design goal is a regular public record of real work with no manual copy-and-paste step.
 
 ## What works today
 
@@ -22,7 +22,7 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 202
 | Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
 | LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real posts were published from the private runtime repository |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
-| Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`, status not re-verified |
+| Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
 | Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled in GitHub when `docs/ARCHITECTURE.md` last checked (2026-10-08) |
 | Quality gate, platform adapter, experiment log | `quality_gate/`, `platform_adapter/`, `experiment_log/` | **Not started** (placeholder directories only) |
 
@@ -33,24 +33,24 @@ Test counts in `docs/ARCHITECTURE.md` were measured in October 2026 and are not 
 | | LinkedIn daily post |
 |---|---|
 | Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
-| Command | `python3 author/daily_linkedin_author.py` (draft), then `python3 linkedin_publisher/daily_publish.py` (publish); each accepts `--help` |
-| Output | A draft post with the source facts it cites; after publishing, a registry record keyed by content ID |
+| Command | `python3 linkedin_publisher/daily_publish.py [--daily-brief-path FILE]` reads the Collector brief, runs the integrity gate, generates one post and publishes it. The generator it uses, `python3 author/daily_linkedin_author.py <DailyBrief-shaped JSON>`, takes a prepared file from a Strategy Layer run and does not read Collector's file directly; each script accepts `--help` |
+| Output | A post with the source facts it cites; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
 | Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API), LinkedIn credentials for publishing |
 
 Command lines above were read from the code, not run for this README.
 
 ### What input the pipeline accepts
 
-The design goal is that the pipeline works from any recorded data, with each source behind its own adapter (`docs/adr/0007-strategy-layer-separate-from-platform-adapter.md`). Today the only working paths are:
+The design goal is that the pipeline works from any recorded data, with each source behind its own adapter (`docs/adr/0048-source-independence-acl-architecture.md`). Today the only working paths are:
 
 - Commit data from Collector, through the Collector adapter in `strategy_layer/`.
-- Knowledge-graph notes from a Brain vault, through `claim_extraction/` (vendored note reader).
+- Knowledge-graph notes from a Brain vault, through `claim_extraction/`. This is an interactive pilot (`claim_extraction/build_pilot_output.py`); it does not feed draft generation, and the Brain strategy adapter is not built (`docs/adr/0048-source-independence-acl-architecture.md`).
 
 There is no adapter for private repositories read directly, spreadsheets or other data. Adding one means writing a new adapter.
 
 ## How it runs today
 
-The scheduled run is a GitHub Actions workflow in the private runtime repository; it is not in this repository. The entry points above are plain Python scripts, but running them outside GitHub Actions was not verified for this README, and there is no plain-command run mode, installer or interface.
+The scheduled run is a GitHub Actions workflow in the private runtime repository; it is not in this repository. The entry points above are Python scripts with command-line arguments, so a local run is possible in principle. A successful run outside GitHub Actions was not established for this README. There is no installer or interface.
 
 ## What is not included
 
@@ -75,7 +75,7 @@ python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
 ```
 
-The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need the dependencies in `pyproject.toml` and Python 3.14, and the hooks and some checks need the ToolTempest files installed by the setup below.
+The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need Python 3.14 and the dependencies in `pyproject.toml`, which is incomplete: `anthropic` and `requests` are imported during test collection but not listed, so install them separately. The hooks and some checks also need the ToolTempest files installed by the setup below.
 
 Atom Selector and `graph_reader.py` are vendored copies of `brain.git` code; migrating them to one source is `[B-002]` in `docs/BACKLOG.md`.
 

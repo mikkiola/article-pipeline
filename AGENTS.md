@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents working in this repository. Humans: read [README.md](README.md). Claude Code also reads [CLAUDE.md](CLAUDE.md), which holds the binding project rules.
+Instructions for coding agents working in this repository. Humans: read [README.md](README.md). Claude Code also reads [CLAUDE.md](CLAUDE.md), which routes to the binding project rules (`docs/CONSTITUTION.md`, `docs/tooltempest/universal-rules.md`).
 
 ## What this repository is
 
@@ -21,7 +21,7 @@ Python components of an evidence-grounded publishing pipeline (claim extraction,
 ./bootstrap.sh   # installs the pinned ToolTempest files and the git hooks; needs network; the repository named in .tooltempest.lock (ToolTempest) was publicly readable without sign-in on 2026-12-09
 ```
 
-Without it the git hooks block commits and pushes. If the command fails, report the error and stop; do not edit `.tooltempest.lock`.
+Hooks are installed only when you run the setup. Once installed, they block commits and pushes while the ToolTempest files are missing. If the command fails, report the error and stop; do not edit `.tooltempest.lock`.
 
 ## Check your change
 
@@ -35,12 +35,12 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 
 ## Rules for changes
 
-- Do not push. Do not call LinkedIn, Anthropic, Linkup or Google APIs: those calls cost money or publish under a real account.
+- Do not push without the Owner's permission. Do not make live calls to LinkedIn, Anthropic, Linkup or Google APIs without the Owner's approval: they cost money or publish under a real account. The tests mock them.
 - Do not add secrets, personal data, absolute home paths or e-mail addresses; the pre-push hook scans the pushed commits for secrets, and `docs/adr/0038-local-fs-path-detection-gate.md` defines a local-path gate.
 - Do not import across the strategy-layer boundary in `pyproject.toml` (import-linter contract).
 - Do not describe `quality_gate/`, `platform_adapter/` or `experiment_log/` as working: they are empty placeholders.
 - Do not edit installed ToolTempest files (`scripts/tooling.py`, `scripts/docops.py`, `docs/tooltempest/`); they are gitignored and come from the pinned commit.
-- A decision change needs an ADR; one decision per ADR, one to two pages.
+- A decision change needs an ADR; one decision per ADR; keep it short (the rule says one to two pages as a guideline).
 
 ## Known gaps
 
