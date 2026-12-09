@@ -8,7 +8,7 @@ Article Pipeline is a set of Python components, not a hosted service. It is buil
 
 ## Why it exists
 
-Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each cited fact back to its source record, and excludes a unit whose source fails the integrity check. Publishing continues from the remaining eligible units, and stops only when none remain (`strategy_layer/pre_filter.py`, ADR-0067). The design goal is a regular public record of real work with no manual copy-and-paste step.
+Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each cited fact back to its source record, and excludes a unit whose source fails the integrity check. Remaining eligible units proceed past the pre-filter; other run guards, such as an already-published post or an automation-only day, can still prevent publication (`strategy_layer/pre_filter.py`, `linkedin_publisher/daily_publish.py`, ADR-0067). The design goal is a regular public record of real work with no manual copy-and-paste step.
 
 ## What works today
 
