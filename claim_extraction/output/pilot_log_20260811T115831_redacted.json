@@ -5,7 +5,7 @@
   "skip_events": [
     {
       "type": "duplicate",
-      "detail": "[select_pilot_atoms] Пропуск дубликата: 02_Cards/Интеллект без сомнения превращается в фабрику правдоподобных ошибок.md"
+      "detail": "[select_pilot_atoms] Пропуск дубликата: <atom name removed>"
     }
   ],
   "category_counts": {
@@ -19,10 +19,10 @@
     "context_insufficiency_count": 1,
     "context_insufficiency_fraction": 0.125,
     "context_insufficiency_atoms": [
-      "02_Cards/Лучший читатель графа агент, который ничего не ищет в интернете.md"
+      "<atom name removed>"
     ],
     "reversal_condition_triggered": false
   },
   "redacted_from": "pilot_log_20260811T115831.json",
-  "redaction_note": "Supersedes pilot_log_20260811T115831.json (deleted from the tree; recoverable via `git log --follow -- claim_extraction/output/pilot_log_20260811T115831.json`, per Immutable Lineage ADR-0011 -- this is a tree-level removal, not an in-place content edit). The original skip_events[0].detail field contained a personal filesystem path (local username and directory convention) ahead of the repo going public; this record keeps the diagnostic content (which vault file was skipped) and strips only the personal machine-specific path prefix. See docs/BACKLOG.md."
+  "redaction_note": "Supersedes pilot_log_20260811T115831.json (deleted from the tree; recoverable via `git log --follow -- claim_extraction/output/pilot_log_20260811T115831.json`, per Immutable Lineage ADR-0011 -- this is a tree-level removal, not an in-place content edit). The original skip_events[0].detail field contained a personal filesystem path (local username and directory convention) ahead of the repo going public; this record keeps the diagnostic content (which vault file was skipped) and strips only the personal machine-specific path prefix. See docs/BACKLOG.md. Second redaction (2026-12-09, Owner decision): the vault atom names in skip_events[0].detail and context_insufficiency_atoms[0] were also replaced with a placeholder; counts and structure are unchanged."
 }
