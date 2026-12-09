@@ -44,9 +44,12 @@ A — destroys traceability of what was actually evaluated historically.
 
 Implemented and confirmed on real data twice: Claim Extraction
 (2026-08-11, `pilot_run_*.json`) and Evidence Package (2026-08-13,
-`evidence_run_20260813T114717.json`). A deliberate repeat write with the
-same run ID raises `FileExistsError`; file modification time does not
-change.
+`evidence_run_20260813T114717.json`). The `pilot_run_*.json` files are no
+longer in the tree: they were removed on 2026-12-09 and remain in Git
+history. The command
+`git log --diff-filter=D --oneline -- 'claim_extraction/output/pilot_run_*.json'`
+lists the removing commit. A deliberate repeat write with the same run ID
+raises `FileExistsError`; file modification time does not change.
 
 ## Confirmation & Revisit
 
