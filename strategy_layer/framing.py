@@ -49,8 +49,8 @@ def decide_framing(claim: dict, evidence: dict) -> str:
 
     1. **Habr-bound framing must be written in Russian.** Confirmed this
        session: no mechanism anywhere in this pipeline previously
-       constrained framing's output language — the one real example on
-       disk (`strategy_layer/output/verdict_20260828T211939.json`) is
+       constrained framing's output language — the one real example
+       produced before this requirement (no longer tracked) was
        English, purely because that's the language the interactive
        session producing it happened to use. `strategy_layer/
        language_check.py`'s `looks_russian()` is an optional, explicitly
