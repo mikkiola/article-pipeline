@@ -1,29 +1,72 @@
 # Article Pipeline
 
-Article Pipeline — a publishing conveyor for technical articles (Habr +
-LinkedIn): claim extraction, evidence gathering, strategy layer, authoring,
-quality gate, and platform adaptation. Claim extraction, evidence gathering,
-the strategy layer and authoring exist; the quality gate and platform
-adaptation are not started — see `docs/ARCHITECTURE.md`.
+**An evidence-grounded content pipeline: it turns real engineering activity (commit data, knowledge-graph notes) into LinkedIn and Habr article drafts, checks each claim against its source, and records what was published.**
 
-Documentation lives in `docs/`. How the repository works, and the binding
-rules, are in `docs/tooltempest/universal-rules.md`, section "How every
-repository works" (installed by the setup below).
+Article Pipeline is a set of Python components, not a hosted service. It is built for one author's own publishing, and this repository holds the reusable product code. The author's accounts, credentials and scheduled runs live in a separate private runtime repository.
 
-Atom Selector and `graph_reader.py` currently live here as vendored copies
-of `brain.git` code; migrating them to a single source is open as `[B-002]`
-in `docs/BACKLOG.md`.
+> **Status: working code, partly automated.** One channel (LinkedIn daily post) has published from real data. Other parts are drafts, pilots or not started. See [What works today](#what-works-today). No license is stated in this repository yet; until one is added, the default is "all rights reserved".
 
-Authoring now has a first MVP implementation: it drafts Habr/LinkedIn
-articles from Collector's data, now routed through the strategy
-layer's verdict rather than read directly — see
-`docs/adr/0043-author-mvp-single-source-pilot.md` for the original
-pilot architecture and
-`docs/adr/0045-post-classification-authoring-context.md`/`docs/adr/0046-habr-multi-claim-digest.md`
-for how it's wired today; full per-component status is in
-`docs/ARCHITECTURE.md`.
+## Why it exists
 
-## Setup of a fresh clone
+Posts written from memory drift from what was actually done. This pipeline starts from recorded facts (commits, notes), keeps the link from each statement back to its source, and refuses to publish when the source cannot be verified. The design goal is a regular public record of real work with no manual copy-and-paste step.
+
+## What works today
+
+Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 2026-10-09 in that file) and the code layout. A line marked "not re-verified" was not run when this README was written.
+
+| Component | Directory | Status |
+|---|---|---|
+| Claim extraction from knowledge-graph notes | `claim_extraction/` | Implemented; vendored copies of Atom Selector and `graph_reader.py` from the Brain repository |
+| Evidence package (search-backed claim checking) | `evidence_package/` | Implemented; pilot-scale results only |
+| Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector; import boundary enforced in CI |
+| Author (LinkedIn daily post, Habr draft) | `author/` | Implemented; calls the Anthropic API |
+| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real posts were published from the private runtime repository |
+| Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
+| Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`, status not re-verified |
+| Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled when last checked |
+| Quality gate, platform adapter, experiment log | `quality_gate/`, `platform_adapter/`, `experiment_log/` | **Not started** (placeholder directories only) |
+
+Test counts in `docs/ARCHITECTURE.md` were measured in October 2026 and are not re-verified here.
+
+## Input, command, output
+
+| | LinkedIn daily post |
+|---|---|
+| Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
+| Command | `python3 author/daily_linkedin_author.py` (draft), then `python3 linkedin_publisher/daily_publish.py` (publish); each accepts `--help` |
+| Output | A draft post with the source facts it cites; after publishing, a registry record keyed by content ID |
+| Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, LinkedIn credentials for publishing |
+
+Command lines above were read from the code, not run for this README.
+
+## What is not included
+
+- Collector, Brain and ToolTempest: separate repositories. Collector output is the input of the commit-data path.
+- Any hosted service, web interface or installer. There is no non-GitHub run mode and no client intake path.
+- Credentials, the scheduled publishing workflow and live registry data (private runtime repository).
+- Publishing to Habr is not automated. LinkedIn publishing is the only automated channel.
+- No claim is made about reach, audience or revenue.
+
+## Where to read next
+
+- [AGENTS.md](AGENTS.md): instructions for coding agents.
+- [docs/PROJECT.md](docs/PROJECT.md): goal and definition of done.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): component status.
+- [docs/adr/](docs/adr/): decision records.
+
+## Verify the offline tests
+
+```bash
+python3 -m pytest strategy_layer -q
+python3 -m pytest author -q
+python3 -m pytest linkedin_publisher publication_registry -q
+```
+
+The tests mock all LinkedIn and Anthropic calls. They need the dependencies in `pyproject.toml` and Python 3.14, and the hooks and some checks need the ToolTempest files installed by the setup below.
+
+Atom Selector and `graph_reader.py` are vendored copies of `brain.git` code; migrating them to one source is `[B-002]` in `docs/BACKLOG.md`.
+
+## Development setup of a fresh clone
 
 The ToolTempest files this repository uses (`scripts/tooling.py`,
 `scripts/docops.py`, the other installed `scripts/` and `schemas/` files, and
