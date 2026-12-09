@@ -218,11 +218,22 @@ No open items remain — the isolated D-025 causal-question experiment
       output/pilot_log_20260811T115831.json`, same precedent as this
       session's `CHECKPOINT.md`/`context_layer/SPEC.md` deletions, not
       an in-place content edit. A superseding record,
-      `pilot_log_20260811T115831_redacted.json`, keeps the diagnostic
-      content (which vault file was skipped) and strips only the
-      personal machine-specific path prefix, with an explicit
+      `pilot_log_20260811T115831_redacted.json`, kept at closing the
+      diagnostic content (which vault file was skipped) and stripped
+      only the personal machine-specific path prefix, with an explicit
       `redacted_from`/`redaction_note` pointer back to the original
       filename.
+
+      Fact update, 2026-12-09 (the 2026-08-21 closing is unchanged):
+      the record was later edited in place, not replaced by a further
+      superseding file. The vault atom names in `skip_events[0].detail`
+      and `context_insufficiency_atoms[0]` were replaced with the
+      placeholder `<atom name removed>`, so the record no longer shows
+      which vault file was skipped; counts and structure are
+      unchanged. `grep -c 'atom name removed'
+      claim_extraction/output/pilot_log_20260811T115831_redacted.json`
+      prints `2`, and the file's own `redaction_note` records the
+      second redaction.
 
       Owner decision (2026-08-21): tree-level fix only, no git-history
       rewrite. Investigated first: commit `46d1a41` (which introduced
