@@ -18,7 +18,7 @@ Python components of an evidence-grounded publishing pipeline (claim extraction,
 ## Set up
 
 ```bash
-./bootstrap.sh   # installs the pinned ToolTempest files and the git hooks; needs network and access to the repository named in .tooltempest.lock
+./bootstrap.sh   # installs the pinned ToolTempest files and the git hooks; needs network; the repository named in .tooltempest.lock (ToolTempest) was publicly readable without sign-in on 2026-12-09
 ```
 
 Without it the git hooks block commits and pushes. If the command fails, report the error and stop; do not edit `.tooltempest.lock`.
@@ -36,7 +36,7 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 ## Rules for changes
 
 - Do not push. Do not call LinkedIn, Anthropic, Linkup or Google APIs: those calls cost money or publish under a real account.
-- Do not add secrets, personal data, absolute home paths or e-mail addresses; the pre-push hook scans for secrets and local paths.
+- Do not add secrets, personal data, absolute home paths or e-mail addresses; the pre-push hook scans the pushed commits for secrets, and `docs/adr/0038-local-fs-path-detection-gate.md` defines a local-path gate.
 - Do not import across the strategy-layer boundary in `pyproject.toml` (import-linter contract).
 - Do not describe `quality_gate/`, `platform_adapter/` or `experiment_log/` as working: they are empty placeholders.
 - Do not edit installed ToolTempest files (`scripts/tooling.py`, `scripts/docops.py`, `docs/tooltempest/`); they are gitignored and come from the pinned commit.
@@ -46,4 +46,5 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 
 - `docs/ARCHITECTURE.md` lags the code (for example `habr_draft/` is not listed). Verify against the code before quoting it.
 - Tests were not run in the session that wrote this file; treat counts as unverified until you run them.
-- No license file yet.
+- Strategy layer has only a Collector adapter; Brain notes enter through `claim_extraction/`. Do not describe other input sources as working.
+- Run mode today is GitHub Actions in the private runtime repository; there is no plain-command mode.

@@ -4,7 +4,7 @@
 
 Article Pipeline is a set of Python components, not a hosted service. It is built for one author's own publishing, and this repository holds the reusable product code. The author's accounts, credentials and scheduled runs live in a separate private runtime repository.
 
-> **Status: working code, partly automated.** One channel (LinkedIn daily post) has published from real data. Other parts are drafts, pilots or not started. See [What works today](#what-works-today). No license is stated in this repository yet; until one is added, the default is "all rights reserved".
+> **Status: working code, partly automated.** One channel (LinkedIn daily post) has published from real data. Other parts are drafts, pilots or not started. See [What works today](#what-works-today).
 
 ## Why it exists
 
@@ -18,12 +18,12 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 202
 |---|---|---|
 | Claim extraction from knowledge-graph notes | `claim_extraction/` | Implemented; vendored copies of Atom Selector and `graph_reader.py` from the Brain repository |
 | Evidence package (search-backed claim checking) | `evidence_package/` | Implemented; pilot-scale results only |
-| Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector; import boundary enforced in CI |
-| Author (LinkedIn daily post, Habr draft) | `author/` | Implemented; calls the Anthropic API |
+| Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector. `strategy_layer/adapters/` holds one adapter, for Collector; a Brain adapter is not built (`docs/ARCHITECTURE.md`). Import boundary enforced in CI |
+| Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
 | LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real posts were published from the private runtime repository |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
 | Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`, status not re-verified |
-| Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled when last checked |
+| Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled in GitHub when `docs/ARCHITECTURE.md` last checked (2026-10-08) |
 | Quality gate, platform adapter, experiment log | `quality_gate/`, `platform_adapter/`, `experiment_log/` | **Not started** (placeholder directories only) |
 
 Test counts in `docs/ARCHITECTURE.md` were measured in October 2026 and are not re-verified here.
@@ -35,14 +35,27 @@ Test counts in `docs/ARCHITECTURE.md` were measured in October 2026 and are not 
 | Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
 | Command | `python3 author/daily_linkedin_author.py` (draft), then `python3 linkedin_publisher/daily_publish.py` (publish); each accepts `--help` |
 | Output | A draft post with the source facts it cites; after publishing, a registry record keyed by content ID |
-| Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, LinkedIn credentials for publishing |
+| Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API), LinkedIn credentials for publishing |
 
 Command lines above were read from the code, not run for this README.
+
+### What input the pipeline accepts
+
+The design goal is that the pipeline works from any recorded data, with each source behind its own adapter (`docs/adr/0007-strategy-layer-separate-from-platform-adapter.md`). Today the only working paths are:
+
+- Commit data from Collector, through the Collector adapter in `strategy_layer/`.
+- Knowledge-graph notes from a Brain vault, through `claim_extraction/` (vendored note reader).
+
+There is no adapter for private repositories read directly, spreadsheets or other data. Adding one means writing a new adapter.
+
+## How it runs today
+
+The scheduled run is a GitHub Actions workflow in the private runtime repository; it is not in this repository. The entry points above are plain Python scripts, but running them outside GitHub Actions was not verified for this README, and there is no plain-command run mode, installer or interface.
 
 ## What is not included
 
 - Collector, Brain and ToolTempest: separate repositories. Collector output is the input of the commit-data path.
-- Any hosted service, web interface or installer. There is no non-GitHub run mode and no client intake path.
+- Any hosted service, web interface or installer. There is no client intake path.
 - Credentials, the scheduled publishing workflow and live registry data (private runtime repository).
 - Publishing to Habr is not automated. LinkedIn publishing is the only automated channel.
 - No claim is made about reach, audience or revenue.
@@ -62,7 +75,7 @@ python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
 ```
 
-The tests mock all LinkedIn and Anthropic calls. They need the dependencies in `pyproject.toml` and Python 3.14, and the hooks and some checks need the ToolTempest files installed by the setup below.
+The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need the dependencies in `pyproject.toml` and Python 3.14, and the hooks and some checks need the ToolTempest files installed by the setup below.
 
 Atom Selector and `graph_reader.py` are vendored copies of `brain.git` code; migrating them to one source is `[B-002]` in `docs/BACKLOG.md`.
 
@@ -89,6 +102,8 @@ python3 "$tt/scripts/tooling.py" materialize --source "$tt" --apply  # installs,
 python3 scripts/tooling.py verify --source "$tt"                     # must exit 0
 bash scripts/install-hooks.sh                                        # activates the git hooks
 ```
+
+The ToolTempest repository was publicly readable without sign-in when checked on 2026-12-09.
 
 If a ToolTempest clone already exists, set `tt` to it instead of cloning; it
 must hold the pinned commit (`git -C "$tt" cat-file -e <commit>`).
