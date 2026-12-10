@@ -19,9 +19,12 @@ change was pushed to the runtime repository before the code push, as required.
 Four scheduled runs have occurred on the runtime workflow at `1721000`
 (2026-10-17, 10-18, 10-19, 10-20): `OUTCOME=PUBLISHED` on 10-17, 10-18 and 10-20,
 `OUTCOME=SKIPPED_AUTOMATION_ONLY` on 10-19, all `exit_code=0`, read from their
-literal logs. No run has ended in a failed outcome, so a red job on
-`FAILED_INTEGRITY` is not observed. [B-072] was closed on 2026-10-20 on
-owner-accepted code, test and workflow-YAML evidence, not on an observed failure.
+literal logs. [B-072] was closed on 2026-10-20 on owner-accepted code, test and
+workflow-YAML evidence, not on an observed failure.
+Later runs (read 2026-12-10, `gh run list` and `gh run view --log` on the runtime
+repository): 18 scheduled runs between 2026-10-22 and 2026-12-04 concluded
+`failure` with `OUTCOME=FAILED`. No `FAILED_INTEGRITY` outcome is observed. The
+runs of 2026-12-08 and 2026-12-09 logged `OUTCOME=PUBLISHED`.
 
 ## WHY
 The previous G057 mission restored publishing and logged [B-072] and [B-073]
@@ -51,8 +54,8 @@ archive.
   files on a failed run, confirmed by the literal log or job summary of the
   first scheduled run after rollout. The FAILED_INTEGRITY diagnostic there is
   retained only within the repository's GitHub Actions retention. (2026-10-20: the
-  failed-run part is accepted by the owner on code, tests and workflow YAML, not
-  observed on a failed run; see BLOCKERS.)
+  failed-run part is accepted by the owner on code, tests and workflow YAML;
+  see BLOCKERS for what later runs show.)
 - The SPEC.md run-outcome requirement, the ADR and the BACKLOG status note
   listed in the plan are in place.
 
@@ -99,11 +102,11 @@ Mission amended by Owner decision, 2026-11-18
 - Any push other than one the owner approves explicitly
 
 ## BLOCKERS
-- Scheduled-run confirmation is partial: the outcome line is observed in the literal
-  logs of the runs of 2026-10-17 to 2026-10-20 (all exit 0). Not observed: a
-  failed run, so the job going red and the Registry and state persistence on a
-  failed run are accepted on code, tests and workflow YAML, not on a
-  demonstrated failure ([B-072], owner decision 2026-10-20).
+- Scheduled-run confirmation is partial for `FAILED_INTEGRITY` only: no scheduled
+  run has produced it. A red job on `OUTCOME=FAILED` is observed, and in run
+  `46642118382` (2026-12-01) the step "Commit and push Registry output" succeeded
+  after the publish step failed (`gh run view 46642118382 --json jobs` on the
+  runtime repository). [B-072] stays closed (owner decision 2026-10-20).
 - Rollout order (followed on 2026-10-16: runtime workflow first, then the code):
   the runtime workflow change goes out before or together with the code, never
   after; without it, local Registry and state writes made before a failed run
