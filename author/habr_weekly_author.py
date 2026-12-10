@@ -5,7 +5,7 @@ convention).
 
 Consumes Collector's `manifest_*.json` (weekly) — a choice not pinned
 explicitly anywhere in SPEC.md, made to match Habr's existing cadence
-precedent (generate_drafts.py, the untouched v1 pipeline, is also
+precedent (the v1 templating pipeline is also
 manifest/weekly-sourced), not to introduce a new one.
 
 **Renders a HabrDigest (ADR-0046), not a single CanonicalStory.** An

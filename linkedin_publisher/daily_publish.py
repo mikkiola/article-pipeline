@@ -195,8 +195,7 @@ def _restatement_framing(unit_metadata: dict) -> str:
     # derivation_kind is "restatement" (bare commit/diffstat counts,
     # no evaluation or causal claim), which a template can honestly
     # represent without the interactive judgment an "evaluation" or
-    # "causal_claim" framing would need (strategy_layer/
-    # run_collector_pilot.py's own docstring states this reasoning).
+    # "causal_claim" framing would need.
     return (
         f"{unit_metadata['repo']}: {unit_metadata['commit_count']} commit(s), "
         f"{unit_metadata['diffstat']} lines changed today (branch: {unit_metadata['branch']})."

@@ -4,7 +4,7 @@ AuthoringContext -> per-claim language-check -> HabrDigest (ADR-0046)
 -> rendered Habr Markdown.
 
 Throwaway orchestration, same class as run_pilot.py/
-run_collector_pilot.py/run_linkedin_pilot.py — not TDD'd for that
+run_linkedin_pilot.py — not TDD'd for that
 reason.
 
 Framing text here is deliberately written in Russian at the source,
