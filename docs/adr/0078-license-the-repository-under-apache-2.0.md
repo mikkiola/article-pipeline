@@ -19,8 +19,10 @@ Accepted. The Owner chose the license and the copyright holder name on 2026-12-0
 - The Owner sells the result (articles and the service), not the code. Owner, 2026-12-09:
   "продаем результат" ("we sell the result").
 - A license granted on a published version cannot be withdrawn from the copies made under it.
-- The declared dependencies carry permissive licenses. This was read from the package index
-  for the latest releases on 2026-12-09, not for each pinned version.
+- The license options report of 2026-12-09 (`ap-license-options-2026-12-09.md`, a project
+  file outside this repository) records permissive licenses for the declared dependencies,
+  read from the package index for the latest releases, not for each pinned version. This
+  record does not verify it again.
 
 ## Decision
 
@@ -33,8 +35,9 @@ Olga Stroganova.
   the revenue the Owner pursues, and it is not an open-source license.
 - Business Source License 1.1: rejected for the same reason. It also needs three further
   parameters and converts to an open-source license on a chosen date.
-- No grant (all rights reserved): rejected. It keeps every later option open, but nobody
-  may reuse the code, so the code does not serve as public proof of the result.
+- No grant (all rights reserved): rejected. It keeps every later option open, but it gives
+  clients, partners and other readers no explicit permission to reuse the code and leaves
+  their position unclear.
 
 ## Consequences
 
@@ -49,7 +52,7 @@ Olga Stroganova.
 
 - `shasum -a 256 LICENSE` equals the hash of
   `https://www.apache.org/licenses/LICENSE-2.0.txt` (`cfc7749b…bc523d30`, 2026-12-10).
-- No lawyer reviewed the choice.
+- The license options report states that it is not legal advice.
 - Revisit if the Owner starts to sell the code or a packaged system.
 
 ## Source

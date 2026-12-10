@@ -22,8 +22,8 @@ LinkedIn run-outcome ADR.
 conditions jointly, including `evidence.scope = external`) and three outcomes for
 the Quality Gate, with `SYSTEM_FAILURE` including "Linkup unavailable". M8 is not
 built (`quality_gate/` holds only a placeholder) and is blocked on Path B Claim
-Extraction. `docs/ROADMAP.md` separately records a committed Habr content
-requirement: at least one code/artifact fragment and at least one externally
+Extraction. At the time of this decision, `docs/ROADMAP.md` separately recorded a
+committed Habr content requirement: at least one code/artifact fragment and at least one externally
 sourced enrichment per article.
 
 Habr Draft Automation needs an acceptance contract now, for a path that produces a
@@ -109,10 +109,9 @@ before it.
 
 - `SPEC.md` gains a Habr Draft Automation section, a scoping note on M8, a
   milestone and open items. M8's text on R6 is not edited.
-- `docs/ROADMAP.md` still lists "at least one externally-sourced enrichment per
-  article" as committed. After this decision that enrichment is optional for
-  acceptance on the Habr path. ROADMAP is not edited by this record; reconciling
-  it is a separate documentation task.
+- After this decision, "at least one externally-sourced enrichment per article" is
+  optional for acceptance on the Habr path. This record did not edit
+  `docs/ROADMAP.md`; the roadmap was reconciled on 2026-12-10.
 - Q has no pass or fail without a threshold. A run with an unset threshold ends as
   `SYSTEM_FAILURE` (a mandatory check that cannot execute): the owner stated this
   treatment on 2026-10-15 (`SPEC.md`, open questions). Until a threshold is set, no
