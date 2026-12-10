@@ -19,10 +19,6 @@ Accepted. The Owner chose the license and the copyright holder name on 2026-12-0
 - The Owner sells the result (articles and the service), not the code. Owner, 2026-12-09:
   "продаем результат" ("we sell the result").
 - A license granted on a published version cannot be withdrawn from the copies made under it.
-- The license options report of 2026-12-09 (`ap-license-options-2026-12-09.md`, a project
-  file outside this repository) records permissive licenses for the declared dependencies,
-  read from the package index for the latest releases, not for each pinned version. This
-  record does not verify it again.
 
 ## Decision
 
@@ -52,7 +48,6 @@ Olga Stroganova.
 
 - `shasum -a 256 LICENSE` equals the hash of
   `https://www.apache.org/licenses/LICENSE-2.0.txt` (`cfc7749b…bc523d30`, 2026-12-10).
-- The license options report states that it is not legal advice.
 - Revisit if the Owner starts to sell the code or a packaged system.
 
 ## Source

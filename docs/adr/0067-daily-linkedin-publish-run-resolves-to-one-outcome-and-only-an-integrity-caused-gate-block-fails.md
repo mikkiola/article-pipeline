@@ -10,9 +10,9 @@ source_type: verbatim
 
 ## Status
 
-Accepted on 2026-10-15 as a decision. The product change is implemented and tested
-locally and is not yet confirmed by a real scheduled run: see Confirmation &
-Revisit, which is open. Does not supersede or amend ADR-0054, ADR-0056 or ADR-0064.
+Accepted on 2026-10-15 as a decision. The product change is implemented, tested
+locally and observed on scheduled runs; see Confirmation & Revisit for what is not
+observed. Does not supersede or amend ADR-0054, ADR-0056 or ADR-0064.
 
 ## Context & Constraints
 
@@ -156,11 +156,13 @@ judgment is this record's own and is open to the owner.
 
 ## Confirmation & Revisit
 
-**Pending. Not confirmed by a real run.** Confirmed locally by the test suite in
-`linkedin_publisher/test_daily_publish.py` (every outcome, the integrity-only gate
-trigger, the persistence separation). To be filled in after the first scheduled run
-on a workflow that exposes the outcome: the literal run log or job summary showing
-`OUTCOME=` for that run.
+Confirmed locally by the test suite in `linkedin_publisher/test_daily_publish.py`
+(every outcome, the integrity-only gate trigger, the persistence separation).
+Confirmed on scheduled runs of the runtime repository (`gh run view <id> --log`, read
+2026-12-10): run `38990893242` (2026-10-17) logged
+`OUTCOME=PUBLISHED exit_code=0`, and run `46642118382` (2026-12-01) logged
+`OUTCOME=FAILED exit_code=1`. Not observed: a `FAILED_INTEGRITY` run, and persistence of
+changed Registry and state files on a failed run.
 
 Revisit if `[B-076]` introduces a Registry outcome record, if the Collector adapter
 gains a non-integrity reason to exclude a valid unit, or if a durable store for run
