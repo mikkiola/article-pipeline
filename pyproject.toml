@@ -2,6 +2,8 @@
 name = "article-pipeline"
 version = "0.0.0"
 requires-python = ">=3.14"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = [
     "pydantic==2.13.4",
     "google-api-python-client==2.201.0",

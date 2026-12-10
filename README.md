@@ -145,3 +145,8 @@ python3 "$tt/scripts/tooling.py" materialize --target client --root "$client" --
 ```
 
 It refuses to overwrite a file in the client root that it does not manage.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+Copyright 2026 Olga Stroganova.
