@@ -3847,3 +3847,31 @@ Found: 2026-11-05, during `[B-080]` verification. Recorded only; no work is star
 - [ ] Deferred — P3, no fix is scoped.
 
 **Source.** Found during `[B-080]` verification on 2026-11-05. No external AI contributed.
+
+### [B-089] P2 — Use Linkup as a real retrieval source
+
+Found: 2026-12-10, owner request after an external review reported that
+`evidence_package/search_backend.py` imports `linkup` and `pyproject.toml` does not declare it
+(`git grep -n linkup pyproject.toml` prints nothing). IDs `B-084` to `B-088` are used on the
+local branch `backup/ap-local-main-20261112` (`git show
+backup/ap-local-main-20261112:docs/BACKLOG.md`), so this entry skips them.
+
+The Owner wants to use Linkup fully. Today only `evidence_package/driver.py` calls it, as a
+manual pilot (`git grep -n search_backend`). The driver reads
+`claim_extraction/output/pilot_run_*.json`, and no such file is tracked (`git ls-files
+claim_extraction/output`), so it needs a new input before it can run.
+
+- [ ] Choose the consumer: Habr enrichment or claim verification. `docs/ROADMAP.md` lists
+      external enrichment as a committed Habr requirement; `SPEC.md` requirements 45(b) and 47
+      keep it optional. Resolve that difference first.
+- [ ] Decide what query text may leave the repository. Linkup's client terms
+      (https://www.linkup.so/terms-of-use, article 6.5, read 2026-12-10) allow training on
+      client prompts.
+- [ ] Decide what part of a result may be published. The same terms (article 4.1) limit open
+      web content to text and data mining. Whether search results are open web content is
+      an interpretation, not verified by a lawyer.
+- [ ] Declare `linkup-sdk` as an optional dependency group `evidence`, pinned with `==`,
+      after a smoke test against the live API (a paid call needs the Owner's yes).
+
+**Source.** Owner message of 2026-12-10 and a repository and web investigation in the same
+session. Linkup terms were read through a fetch tool, not verified by a lawyer.
