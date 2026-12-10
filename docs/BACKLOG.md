@@ -3861,9 +3861,8 @@ manual pilot (`git grep -n search_backend`). The driver reads
 `claim_extraction/output/pilot_run_*.json`, and no such file is tracked (`git ls-files
 claim_extraction/output`), so it needs a new input before it can run.
 
-- [ ] Choose the consumer: Habr enrichment or claim verification. `docs/ROADMAP.md` lists
-      external enrichment as a committed Habr requirement; `SPEC.md` requirements 45(b) and 47
-      keep it optional. Resolve that difference first.
+- [ ] Choose the consumer: Habr enrichment or claim verification. Habr enrichment is
+      optional and never blocks a run (`SPEC.md` requirements 45(b) and 47).
 - [ ] Decide what query text may leave the repository. Linkup's client terms
       (https://www.linkup.so/terms-of-use, article 6.5, read 2026-12-10) allow training on
       client prompts.

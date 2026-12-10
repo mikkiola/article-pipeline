@@ -94,7 +94,7 @@ this order as a single plan.
 | Channel | Requirement | Status | Notes |
 |---|---|---|---|
 | LinkedIn | Problem → search → solution narrative structure (not an activity list) | COMMITTED, not yet built | The existing LinkedIn daily-post voice contract's Decision specifies a different structure — "Narrative Bridge 30/40/30 + hook + CTA + evidence links" — not this problem→search→solution framing; this requirement is a distinct addition, not something that contract already covers |
-| Habr | At least one code/artifact fragment and at least one externally-sourced enrichment per article | COMMITTED, not yet designed | Confirmed absent from every canonical doc under any name (code snippet, artifact fragment, external source, web enrichment) |
+| Habr | At least one code/artifact fragment per article; externally sourced enrichment is optional and never blocks a run | COMMITTED | `SPEC.md` requirements 44, 45(b) and 47 |
 
 ## Open questions — committed phase order (confirmed 2026-09-18)
 
@@ -104,9 +104,6 @@ decisions needed" style:
 - Does R6's ≥1-verified-external-claim publish gate apply to the
   Collector-only daily LinkedIn path the same way it applies to the
   Brain/Strategy-Layer path? Not yet decided.
-- How does Habr's code/artifact-fragment requirement (above) get its
-  evidence — no source exists today for actual code/diff content. Not
-  yet decided.
 - Should Archi-kg be a claim source at all, and if so, on what basis?
   Not previously decided anywhere.
 - Multi-week direction/trajectory capability — being defined in a

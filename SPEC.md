@@ -898,9 +898,6 @@ M9 (Habr Draft Automation) — opened 2026-10-15:
   not approved by it, and it does not replace M9's own completion
   criteria.
 - **Documents this spec does not edit and that now lag.**
-  `docs/ROADMAP.md` still lists the Habr "externally-sourced
-  enrichment" as committed and "no source exists for code/diff content"
-  as undecided; both are changed by requirements 44 and 47.
   `docs/adr/0042-*` states the `human-text` practice has no file under
   `~/.claude/skills/`; a `SKILL.md` for it now exists under
   `~/.claude/skills/synced/`. A separate documentation task reconciles

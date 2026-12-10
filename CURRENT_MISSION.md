@@ -102,11 +102,13 @@ Mission amended by Owner decision, 2026-11-18
 - Any push other than one the owner approves explicitly
 
 ## BLOCKERS
-- Scheduled-run confirmation is partial for `FAILED_INTEGRITY` only: no scheduled
-  run has produced it. A red job on `OUTCOME=FAILED` is observed, and in run
-  `46642118382` (2026-12-01) the step "Commit and push Registry output" succeeded
-  after the publish step failed (`gh run view 46642118382 --json jobs` on the
-  runtime repository). [B-072] stays closed (owner decision 2026-10-20).
+- Scheduled-run confirmation is partial. A red job on `OUTCOME=FAILED` is
+  observed. Not observed: a `FAILED_INTEGRITY` run, and persistence of changed
+  Registry and state files on a failed run. In run `46642118382` (2026-12-01) the
+  step "Commit and push Registry output" succeeded (`gh run view 46642118382
+  --json jobs` on the runtime repository), but the run stopped at the token
+  preflight (`gh run view 46642118382 --log`), before any Registry or state write.
+  [B-072] stays closed (owner decision 2026-10-20).
 - Rollout order (followed on 2026-10-16: runtime workflow first, then the code):
   the runtime workflow change goes out before or together with the code, never
   after; without it, local Registry and state writes made before a failed run
