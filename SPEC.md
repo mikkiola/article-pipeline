@@ -744,7 +744,12 @@ nothing to the goal file.
    conditions, and whether the job has a concurrency group, are not
    verified: the executor checks them in the GitHub Actions
    documentation, and adds a concurrency group in the same change if
-   the job has none.
+   the job has none. One exception to "every existing step unchanged":
+   the dependency install step gains `id: install`, so the new steps can
+   test its conclusion. The Codex review of `article-pipeline-runtime`
+   `1721000..9624684` (2026-12-18) compared the YAML and found the existing
+   steps' commands and conditions equal to the base; no workflow run was
+   observed. Owner confirmation of the exception: pending.
 65. **Delivery states (R-08).** One state file per channel and material
    under `delivery/`. A POST that times out, loses its response, or
    breaks off after sending writes `unknown` and is not repeated in the
@@ -974,7 +979,7 @@ end-to-end.
 ### Sprint 1: M10 runtime workflow and schema contract
 - [ ] Runtime workflow steps for packages, delivery and delivery state, every channel off (risk: high)
   verify: read the workflow in `article-pipeline-runtime` with `gh api`; the new steps skip while `cross_post/deliver.py` is absent
-  done-when: requirement 64 holds on the runtime's default branch and the existing steps are unchanged; the Owner permitted the push of the runtime change
+  done-when: requirement 64 holds on the runtime's default branch and the existing steps are unchanged except the `id: install` exception in 64; the Owner permitted the push of the runtime change
   status: not started
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 - [ ] `PublicationRecord.platform` extension and its ADR (risk: high)
@@ -1032,7 +1037,7 @@ source.
 | 61 (R-04) | tests R_04 | each invalid agent field is rejected, a valid set passes |
 | 62 (R-05) | tests R_05 | LinkedIn publishes; package has `agent_ready: false`; no new-channel delivery |
 | 63 (R-06) | tests R_06 | `SAFETY_PAUSE` open: zero external calls |
-| 64 (R-07) | tests R_07; read the runtime workflow with `gh api` | new steps run after a failed or skipped publish step; existing steps unchanged |
+| 64 (R-07) | tests R_07; read the runtime workflow with `gh api` | new steps run after a failed or skipped publish step; existing steps unchanged except the `id: install` exception in 64 |
 | 65 (R-08) | tests R_08 | `unknown` is not success; no second POST in a run |
 | 66 (R-09) | tests R_09 with a simulated API | no POST on an incomplete listing walk; a found article becomes `confirmed` |
 | 67 (R-10) | tests R_10 | one adapter failing leaves the others delivered; 401, 403 and 422 counted apart |
