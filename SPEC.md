@@ -749,7 +749,8 @@ nothing to the goal file.
    test its conclusion. The Codex review of `article-pipeline-runtime`
    `1721000..9624684` (2026-12-18) found no change to the existing steps' commands and
    conditions other than this line (YAML comparison; no workflow run was
-   observed). Owner confirmation of the exception: pending.
+   observed). The exception was accepted by the architect on
+   2026-12-18, by delegation from the Owner.
 65. **Delivery states (R-08).** One state file per channel and material
    under `delivery/`. A POST that times out, loses its response, or
    breaks off after sending writes `unknown` and is not repeated in the
