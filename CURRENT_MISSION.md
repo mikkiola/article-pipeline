@@ -1,71 +1,68 @@
 # Current Mission
 
 ## GOAL
-ID: G057
-Title: see SYSTEM_GOALS.md, G057
+ID: G106
+Title: see SYSTEM_GOALS.md, G106
 Source: ../SYSTEM_GOALS.md
-Goals commit: 344625d415d1a086d8a30341957fff7c10118a53
+Goals commit: 9fc8917797e73e4e96307371affb238e9265d8ec
 Reference: docs/PROJECT.md
 
 ## NOW
-Deliver the daily material to DEV.to, GitHub Markdown and GitHub Pages from one
-stored package with no extra LLM call, and run the discoverability experiment.
-Specification: [docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md).
+Deliver the daily material to DEV.to, GitHub Markdown, and GitHub Pages from one
+stored package, with no extra LLM call. Run the discoverability experiment. The
+requirements are in
+[docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md).
 
 ## CURRENT STEP
-Mission switched by the Owner on 2026-12-18. The Owner approved the plan on the
-same day (the plan file is outside the repository). The link to G057 follows her
-conditional instruction of the same message ("if it fits, use the existing ID");
-the fit is an interpretation, and section 2 of the goal file, which says that no
-goal is assigned, predates it. Implementation has not started (`git ls-files
-cross_post` prints nothing). SP-7 requires an active SPEC for this work (it
-publishes externally, touches secrets and access, and adds a contract); the
-session MUST NOT start `/spec` and waits for the Owner's command (SP-2). First
-change after the SPEC: the runtime workflow steps, channels off.
+Wait for the Owner to start `/spec` (SP-2). This work needs a SPEC (SP-7): it
+publishes externally, touches secrets and access, and adds a contract. You MUST NOT
+write code before the SPEC exists. `git ls-files cross_post` prints nothing. After
+the SPEC, you MUST change the runtime workflow first, with every channel off.
 
 ## DONE WHEN
-- The technical result of section 9 of the goal file is PASS, with all of its
-  conditions: requirements R-01 to R-21 are each MET, the independent review has
-  no blocking finding, one `agent_ready` material is delivered to the four
-  channels, a rerun creates no duplicate, and the Owner accepted the schema
-  change under C-11.
-- The experiment R-20 ran on days 1, 3 and 7 after the first delivered
-  material, and its results are recorded.
+- Section 9 of the goal file gives the technical result PASS. All of these hold:
+  requirements R-01 to R-21 are each MET; the independent review returns no
+  BLOCKER and no HIGH finding; one `agent_ready` material is delivered to the four
+  channels; a rerun creates no duplicate; the Owner accepts the schema change
+  under C-11.
+- The experiment R-20 runs on days 1, 3, and 7 after the first delivered material,
+  and its results are recorded.
 
 ## IN SCOPE
-- the `cross_post` package
-- the agent fields of the Author, and the package write in
-  `linkedin_publisher/daily_publish.py`
-- the new `platform` values of `PublicationRecord` and the ADR for them. The
-  names `devto`, `github_md` and `github_pages` are the proposal in point 5 of
-  the approved plan; the Owner accepts the exact change under C-11
-- the new steps of the runtime workflow (separate repository, separate change,
-  before the code)
-- the public repository `engineering-knowledge`, after the Owner's permission
-- SPEC entries, ADRs and the runbook for this work
+- The `cross_post` package.
+- The agent fields of the Author, and the package write in
+  `linkedin_publisher/daily_publish.py`.
+- New `platform` values of `PublicationRecord`, and the ADR for them. The names
+  `devto`, `github_md`, and `github_pages` are a proposal (point 5 of the approved
+  plan). The Owner accepts the exact change under C-11.
+- New steps of the runtime workflow, as a separate change in the runtime
+  repository, before the code.
+- The public repository `engineering-knowledge`, after the Owner's permission.
+- SPEC entries, ADRs, and the runbook for this work.
 
 ## OUT OF SCOPE
-- the order of the LinkedIn token check, the schedule, writer semantics,
-  `pre_filter`, the Collector adapter
-- [B-069], [B-073], [B-076] and any new `gate_status` value
-- bulk delivery of the archive
-- analytics, GitHub traffic, monetization, new models, new services
-- the Habr track
-- any push other than one the Owner approves explicitly
+- The order of the LinkedIn token check, the schedule, the writer semantics,
+  `pre_filter`, and the Collector adapter.
+- [B-069], [B-073], [B-076], and any new `gate_status` value.
+- Bulk delivery of the archive.
+- Analytics, GitHub traffic, monetization, new models, and new services.
+- The Habr track.
+- Any push that the Owner has not approved.
 
 ## BLOCKERS
-- A SPEC for this work does not exist; the Owner starts `/spec` (SP-2, SP-7).
-- The Owner decides: creation of `engineering-knowledge` and its deploy key; the
-  first real run (the model, the credential source and the cost are named
-  first); enabling each channel.
-- Open facts U-01 to U-07 of section 8 of the goal file, including the Author
-  model and budget (U-01) and the third-party license check (U-07), are not yet
-  established.
+- No SPEC exists. The Owner starts `/spec` (SP-2).
+- The Owner decides each of these: create `engineering-knowledge` and its deploy
+  key; run the first real run (name the model, the credential source, and the cost
+  first); enable each channel.
+- Facts U-01 to U-07 (goal file, section 8) are not verified. They include the
+  Author model and budget (U-01) and the third-party license check (U-07).
+- Section 2 of the goal file says that no goal is assigned. It contradicts GOAL
+  above.
 
 ## PREVIOUS MISSION (G057, run outcomes and workflow persistence): superseded, not DONE
-The Owner switched the active task on 2026-12-18 (MC-5). `STATUS` was not set
-to `DONE`: two items of its `DONE WHEN` have no observation. They are tracked
-in [B-090]. The full text is shown by `git show 7ce7f0b:CURRENT_MISSION.md`.
+The Owner switched the active task on 2026-12-18 (MC-5). Two items of its
+`DONE WHEN` have no observation. [B-090] tracks them. Read the previous card with
+`git show 7ce7f0b:CURRENT_MISSION.md`.
 
 ## PREVIOUS MISSION COMPLETION (G057 restore of the daily LinkedIn auto-publish, historical — superseded by this mission)
 DONE WHEN was satisfied by the first scheduled run after the fixes:
