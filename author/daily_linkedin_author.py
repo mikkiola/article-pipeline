@@ -77,10 +77,13 @@ def _agent_fields_keys_block(mode: str) -> str:
         else 'exactly one of "observed_fact", "interpretation", "hypothesis"'
     )
     number_rule = (
-        "No number in any agent field (this mode has no facts to cite)."
+        "No number in any agent field (this mode has no facts to cite), "
+        "written as digits or as words. Phrase every statement in these "
+        "fields as an idea or a hypothesis, never as an established fact "
+        "beyond what the product does today."
         if mode == "idea_fallback"
-        else "A number in any agent field must appear in the selected "
-        "cluster's facts or be a direct count of items in them."
+        else "A number in any agent field, written as digits or as words, must "
+        "appear in the selected cluster's facts, with the same sign."
     )
     return f"""\
 - "title": a plain statement of what the post is about, at most
@@ -583,7 +586,7 @@ The JSON object must have exactly these keys:
   "supporting_facts" are empty and four of "reasoning"'s five fields
   are empty strings, exactly as that guard describes.
 - "post": the final LinkedIn post text (string). This is the only
-  field intended for actual publication. Empty only on an
+  field published to LinkedIn. Empty only on an
   automation-only day.
 - "selected_cluster": the repository name of the one cluster you
   selected, exactly as written after "Cluster:" above (string).
@@ -650,7 +653,7 @@ the exact rules each part must follow):
 
 The JSON object must have exactly these keys:
 - "post": the final LinkedIn post text (string). This is the only
-  field intended for actual publication.
+  field published to LinkedIn.
 - "fact_or_product": which product from the list you chose (string).
 - "emergent_property": the reimagined idea you generated (string).
 - "evidence_to_collect": what real-world evidence would confirm or
@@ -928,13 +931,40 @@ class AgentFieldError(ValueError):
         self.reason = reason
 
 
-_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+_NUMBER_RE = re.compile(r"(?<![\w.,])[-+]?\d+(?:[.,]\d+)*")
 _FIRST_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+
+# Number words that stand for a quantity. "one" is left out on purpose: it is
+# also a pronoun ("no one"), and a check on it would reject ordinary text.
+_NUMBER_WORDS = {
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+    "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
+    "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "million": 1000000,
+}
+_NUMBER_WORD_RE = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE)
+_TITLE_GREETING_RE = re.compile(r"\b(?:hi|hello|hey)\b", re.IGNORECASE)
+_TITLE_THIRD_PERSON_RE = re.compile(
+    r"\b(?:the|this)\s+(?:author|owner|maintainer|developer|engineer|team|writer|user)(?:['’]s)?\b"
+    r"|\b(?:he|she|his|her)\b",
+    re.IGNORECASE,
+)
+
+
+def _numbers_outside(text: str, allowed: set[str]) -> bool:
+    """True when `text` holds a digit number (sign kept) or a number word whose
+    value is not in `allowed`."""
+    if set(_NUMBER_RE.findall(text)) - allowed:
+        return True
+    return any(
+        str(_NUMBER_WORDS[word.lower()]) not in allowed for word in _NUMBER_WORD_RE.findall(text)
+    )
 
 
 def allowed_agent_numbers(response: dict, mode: str, daily_brief: dict | None) -> set[str]:
-    """Fact mode: numbers in the selected cluster's facts, plus the count of
-    those facts. idea_fallback: none (no facts are offered to cite)."""
+    """Fact mode: the numbers that stand in the selected cluster's facts.
+    idea_fallback: none (no facts are offered to cite)."""
     if mode != "fact":
         return set()
     if daily_brief is None:
@@ -943,7 +973,7 @@ def allowed_agent_numbers(response: dict, mode: str, daily_brief: dict | None) -
     cluster = clusters.get(response.get("selected_cluster"))
     if cluster is None:
         raise AgentFieldError("selected_cluster_unknown")
-    allowed = {str(len(cluster["facts"]))}
+    allowed: set[str] = set()
     for fact in cluster["facts"]:
         allowed.update(_NUMBER_RE.findall(fact["text"]))
     return allowed
@@ -956,11 +986,11 @@ def _title_problem(title: str, allowed_numbers: set[str]) -> str | None:
         return "title_too_long"
     if _ADR_NUMBER_RE.search(title):
         return "title_names_adr"
-    if _GREETING_RE.search(title):
+    if _TITLE_GREETING_RE.search(title):
         return "title_has_greeting"
-    if _THIRD_PERSON_SELF_REFERENCE_RE.search(title):
+    if _TITLE_THIRD_PERSON_RE.search(title):
         return "title_third_person"
-    if set(_NUMBER_RE.findall(title)) - allowed_numbers:
+    if _numbers_outside(title, allowed_numbers):
         return "title_number_not_in_facts"
     return None
 
@@ -998,7 +1028,7 @@ def validate_agent_fields(
         raise AgentFieldError("claim_status_must_be_hypothesis_in_idea_fallback")
     allowed = allowed_agent_numbers(response, mode, daily_brief)
     for key in ("question", "claim", "limits"):
-        if set(_NUMBER_RE.findall(response[key])) - allowed:
+        if _numbers_outside(response[key], allowed):
             raise AgentFieldError(f"{key}_number_not_in_facts")
 
     title = response["title"]

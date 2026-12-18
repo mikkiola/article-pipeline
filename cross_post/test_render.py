@@ -26,7 +26,7 @@ def test_R_13_only_the_allowed_blocks_surround_the_post():
     outside = body.replace(FACT_RESPONSE["post"], "<POST>")
     headings = [line for line in outside.splitlines() if line.startswith("## ")]
     assert headings == ["## Claim", "## Limits", "## Evidence", "## Cite as"]
-    assert outside.startswith("Date: 2026-12-18\n\n<POST>\n")
+    assert outside.startswith("Date: 2026-12-19\n\n<POST>\n")
     assert "AI assistance" in outside and "License: CC BY 4.0." in outside
 
 
@@ -63,3 +63,21 @@ def test_R_21_the_package_has_one_renderer_and_no_html_generator():
     assert [n for n, text in source.items() if "def render_material" in text] == ["render.py"]
     for name, text in source.items():
         assert "<html" not in text.lower() and "<!doctype" not in text.lower(), name
+
+
+def test_R_21_yaml_scalars_survive_characters_that_a_yaml_parser_folds():
+    projection, _ = _rendered()
+    rendered = render.render_material(dict(projection, title="Line\u0085break and \u00e9"))
+    front = rendered.markdown.split("---\n")[1]
+    title_line = [line for line in front.splitlines() if line.startswith("title:")][0]
+    assert "\\u0085" in title_line and "\u0085" not in title_line
+    assert json.loads(title_line.split(":", 1)[1]) == "Line\u0085break and \u00e9"
+
+
+def test_R_21_a_character_outside_the_bmp_stays_a_character_in_the_front_matter():
+    projection, _ = _rendered()
+    rendered = render.render_material(dict(projection, title="Fixed it \U0001F600"))
+    front = rendered.markdown.split("---\n")[1]
+    title_line = [line for line in front.splitlines() if line.startswith("title:")][0]
+    assert "\U0001F600" in title_line and "\\ud83d" not in title_line
+    assert json.loads(title_line.split(":", 1)[1]) == "Fixed it \U0001F600"

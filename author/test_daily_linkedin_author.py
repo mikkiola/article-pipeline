@@ -1061,8 +1061,9 @@ def test_idea_fallback_prompt_contains_adr_0044_voice_contract():
 # Updated on 2026-12-18 (SPEC.md requirements 60 and 61, M10): the fallback
 # prompt now also asks for the five agent fields (title, question, claim,
 # claim_status, limits). That is the only change; hash of the prompt after
-# it. The original hash was 21601201862ba5c35716c18ccc59ab81ec36203dc9bd2322a1aaa38c0921d52e.
-ORIGINAL_FALLBACK_PROMPT_SHA256 = "379f59bea7be77d57f94d92ac51fd35a78ac4488d8b8ee29ad3d5e262f10a8a3"
+# it, and the "post" key now says it is the only field published to LinkedIn.
+# The original hash was 21601201862ba5c35716c18ccc59ab81ec36203dc9bd2322a1aaa38c0921d52e.
+ORIGINAL_FALLBACK_PROMPT_SHA256 = "7d56d06eff996d0fca4d52fd8ac98d9cdfa9aabf9541b164e4099271281ea195"
 
 
 def test_idea_fallback_prompt_is_unchanged_by_the_facts_only_change():

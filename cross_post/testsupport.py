@@ -37,22 +37,29 @@ IDEA_RESPONSE = {
     "limits": "No user has asked for this.",
 }
 
+INTERNAL_TERMS = {
+    "private_repos": ["secret-private-repo"],
+    "commit_texts": ["fix(auth): rotate prod token", "feat(infra): move the vault"],
+    "file_names": ["infra/prod.env", "prod.env"],
+}
+
 SUMMARY = {k: FACT_RESPONSE[k] for k in ("title", "question", "claim", "claim_status", "limits")}
 
 
 def make_package(response=None, mode="fact", summary=SUMMARY, failure=None, evidence=None,
-                 content_id=CONTENT_ID):
+                 content_id=CONTENT_ID, internal_terms=None, date_published="2026-12-19"):
     return pkg.build_package(
         content_id=content_id,
         mode=mode,
         response=response or FACT_RESPONSE,
         date_event="2026-12-18",
-        date_published="2026-12-18",
+        date_published=date_published,
         claim_id="u1",
         gate_policy="bootstrap",
         gate_version="v1",
         gate_evaluated_at=NOW,
         evidence=evidence if evidence is not None else {"commits": [COMMIT_URL], "numbers": ["3"]},
+        internal_terms=internal_terms if internal_terms is not None else INTERNAL_TERMS,
         agent_summary=None if failure else summary,
         agent_failure_reason=failure,
     )

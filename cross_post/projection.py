@@ -35,6 +35,13 @@ WHITELIST = (
 _COMMIT_LINK_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$")
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
+# A commit text or file name shorter than this is not matched: such a string
+# (for example "fix", "a.py") occurs in ordinary prose and would block every
+# material. The limit is stated in the report of the sprint.
+MIN_COMMIT_TEXT_CHARS = 12
+MIN_FILE_NAME_CHARS = 6
+_CHECKED_TEXT_FIELDS = ("post", "title", "question", "claim", "limits")
+
 
 class ProjectionError(ValueError):
     """The package cannot be projected (not agent-ready, or evidence outside the rule)."""
@@ -87,9 +94,47 @@ def _checked_evidence(package: dict) -> dict:
     return {"commits": list(commits), "numbers": list(numbers)}
 
 
+def _normalize(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _contains_name(haystack: str, name: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", haystack) is not None
+
+
+def check_public_values(package: dict) -> None:
+    """Value check of requirement 69 (R-12): no allowed text field holds the
+    name of a repository that is not confirmed public, a verbatim commit
+    text, or a file name of the source material. The error names only the
+    field and the kind, never the matched text. The original `post` stays
+    untouched for LinkedIn; only the projection is refused."""
+    terms = package.get("internal_terms")
+    if not isinstance(terms, dict) or not all(
+        isinstance(terms.get(k), list) for k in ("private_repos", "commit_texts", "file_names")
+    ):
+        raise ProjectionError("package has no usable internal_terms; it is not projected")
+    summary = package.get("agent_summary") or {}
+    values = {"post": package.get("post", "")}
+    values.update({k: summary.get(k, "") for k in _CHECKED_TEXT_FIELDS if k != "post"})
+    for field, text in values.items():
+        normalized = _normalize(text)
+        for repo in terms["private_repos"]:
+            if _contains_name(normalized, _normalize(repo)):
+                raise ProjectionError(f"{field} holds a private repository name")
+        for commit_text in terms["commit_texts"]:
+            wanted = _normalize(commit_text)
+            if len(wanted) >= MIN_COMMIT_TEXT_CHARS and wanted in normalized:
+                raise ProjectionError(f"{field} holds a verbatim commit text")
+        for file_name in terms["file_names"]:
+            wanted = _normalize(file_name)
+            if len(wanted) >= MIN_FILE_NAME_CHARS and _contains_name(normalized, wanted):
+                raise ProjectionError(f"{field} holds a file name of the source material")
+
+
 def build_projection(package: dict, config: PublicConfig) -> dict:
     if not package.get("agent_ready"):
         raise ProjectionError("package is not agent_ready; it is not projected")
+    check_public_values(package)
     summary = package["agent_summary"]
     content_id = package["content_id"]
     url = canonical_url(config, content_id)
@@ -116,7 +161,8 @@ def build_projection(package: dict, config: PublicConfig) -> dict:
         "canonical_url": url,
         "ai_disclosure": config.ai_disclosure,
     }
-    assert tuple(projection) == WHITELIST, "projection keys must equal the whitelist"
+    if tuple(projection) != WHITELIST:
+        raise ProjectionError("projection keys differ from the whitelist")
     return projection
 
 
@@ -130,3 +176,13 @@ def assert_no_secrets(artifacts: dict[str, str], patterns=None) -> None:
             findings.append({"artifact": name, **hit})
     if findings:
         raise SecretFoundError(findings)
+
+
+def scan_material(rendered) -> None:
+    """Scans every published artifact of a material: the Markdown file, the
+    JSON and the DEV article body. Any hit raises SecretFoundError."""
+    assert_no_secrets({
+        "markdown": rendered.markdown,
+        "json": rendered.json_text,
+        "devto_body": rendered.body_markdown,
+    })

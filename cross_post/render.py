@@ -31,9 +31,18 @@ class RenderedMaterial:
     body_markdown: str
 
 
+_YAML_UNSAFE = {"\u0085": "\\u0085", "\u2028": "\\u2028", "\u2029": "\\u2029"}
+
+
 def _scalar(value: str) -> str:
-    # A JSON string is a valid YAML double-quoted scalar.
-    return json.dumps(value, ensure_ascii=False)
+    # A JSON string is a valid YAML double-quoted scalar. The characters that
+    # YAML folds into a line break (U+0085, U+2028, U+2029) are written as
+    # escapes so that they survive parsing; all other characters, emoji
+    # included, stay as they are (a surrogate-pair escape is not YAML).
+    text = json.dumps(value, ensure_ascii=False)
+    for char, escape in _YAML_UNSAFE.items():
+        text = text.replace(char, escape)
+    return text
 
 
 def _front_matter(projection: dict) -> str:

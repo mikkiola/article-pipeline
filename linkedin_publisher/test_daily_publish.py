@@ -202,6 +202,8 @@ def _setup_main(monkeypatch, tmp_path):
         "call_model": mock.Mock(return_value=dict(_FIXTURE_RESPONSE)),
         "write_outputs": mock.Mock(return_value="verdict.json"),
     }
+    # No test calls `gh`: every repository counts as not public.
+    monkeypatch.setattr(daily_publish.daily_linkedin_author, "_check_repo_visibility", lambda name: False)
     monkeypatch.setattr(daily_publish, "check_safety_pause_state", lambda: daily_publish.SafetyPauseState.CLOSED)
     monkeypatch.setattr(daily_publish.linkedin_client, "check_token_preflight", lambda: None)
     monkeypatch.setattr(daily_publish.linkedin_client, "publish_post", mocks["publish_post"])
@@ -1174,3 +1176,137 @@ def test_R_05_a_ready_material_reports_zero_not_ready(monkeypatch, tmp_path, cap
     daily_publish.main()
     out = capsys.readouterr().out
     assert "agent_ready: True" in out and "agent_not_ready_materials: 0" in out
+
+
+def test_R_13_retry_after_a_linkedin_failure_publishes_the_stored_text_without_a_model_call(
+    monkeypatch, tmp_path, capsys
+):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("linkedin down"), _POST_URL]
+
+    assert daily_publish.main() == 1
+    stored = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert stored["post"] == "post text"
+
+    # The retry would get text B if the model were called again.
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, post="Text B from a second generation.")
+    assert daily_publish.main() == 0
+
+    mocks["call_model"].assert_called_once()
+    assert [c.args[0] for c in mocks["publish_post"].call_args_list] == ["post text", "post text"]
+    assert json.loads(_package_file(tmp_path).read_text(encoding="utf-8")) == stored
+    assert "no model call" in capsys.readouterr().out
+    record = json.loads((tmp_path / "registry" / f"{_CONTENT_ID}.json").read_text(encoding="utf-8"))
+    assert record["gate_status"] == "pass"
+
+
+def test_R_13_an_unreadable_stored_package_is_not_replaced_and_linkedin_still_publishes(
+    monkeypatch, tmp_path, capsys
+):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    path = _package_file(tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text("not json", encoding="utf-8")
+
+    assert daily_publish.main() == 1
+
+    assert path.read_text(encoding="utf-8") == "not json"
+    mocks["publish_post"].assert_called_once_with("post text")
+    assert "PackageConflictError" in capsys.readouterr().out
+
+
+def test_R_05_a_linkedin_failure_keeps_the_agent_and_package_diagnostics(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, claim_status="certain")
+    mocks["publish_post"].side_effect = RuntimeError("linkedin down")
+    monkeypatch.setattr(
+        daily_publish.cross_post_package, "write_package", mock.Mock(side_effect=OSError("disk full"))
+    )
+
+    assert daily_publish.main() == 1
+
+    out = capsys.readouterr().out
+    assert "RuntimeError: linkedin down" in out
+    assert "agent_not_ready_materials: 1" in out
+    assert "agent_not_ready_reason: claim_status_not_allowed" in out
+    assert "'stage': 'package'" in out and "OSError: disk full" in out
+
+
+def test_R_05_a_placeholder_agent_field_makes_the_material_not_ready(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, limits="TBD")
+
+    assert daily_publish.main() == 0
+
+    assert "agent_not_ready_reason: limits_placeholder" in capsys.readouterr().out
+    package = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert package["agent_ready"] is False and package["agent_summary"] is None
+
+
+def test_R_02_package_keeps_the_event_date_apart_from_the_publication_date_and_the_internal_terms(
+    monkeypatch, tmp_path
+):
+    _setup_main(monkeypatch, tmp_path)
+    daily_publish.main()
+    package = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert package["date_event"] == "2026-09-24"
+    assert package["date_published"] != package["date_event"]
+    assert len(package["date_published"]) == 10
+    assert package["internal_terms"]["private_repos"] == ["r"]
+    assert package["internal_terms"]["commit_texts"] == ["fix a"]
+    assert package["internal_terms"]["file_names"] == ["a.py"]
+
+
+def test_R_13_a_reused_package_names_its_own_claim_in_the_registry_record(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("linkedin down"), _POST_URL]
+    daily_publish.main()
+    path = _package_file(tmp_path)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored["claim_id"] = "stored-claim"
+    path.write_text(json.dumps(stored), encoding="utf-8")
+
+    assert daily_publish.main() == 0
+
+    record = json.loads((tmp_path / "registry" / f"{_CONTENT_ID}.json").read_text(encoding="utf-8"))
+    assert record["claim_id"] == "stored-claim"
+
+
+def test_R_13_an_unreadable_package_file_does_not_stop_linkedin(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        daily_publish.cross_post_package, "read_package", mock.Mock(side_effect=PermissionError("denied"))
+    )
+    daily_publish.main()
+    mocks["publish_post"].assert_called_once_with("post text")
+
+
+@pytest.mark.parametrize("content", ["[]", '"text"', "0", "null"])
+def test_R_13_a_stored_file_that_is_not_a_json_object_does_not_stop_linkedin(monkeypatch, tmp_path, content):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    path = _package_file(tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text(content, encoding="utf-8")
+
+    daily_publish.main()
+
+    mocks["publish_post"].assert_called_once_with("post text")
+    assert path.read_text(encoding="utf-8") == content
+
+
+def test_R_13_a_stored_package_of_another_mode_stops_before_linkedin_with_a_diagnostic(
+    monkeypatch, tmp_path, capsys
+):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("linkedin down"), _POST_URL]
+    daily_publish.main()
+    path = _package_file(tmp_path)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored.update(mode="idea_fallback", fact_or_product="Collector", emergent_property="x idea",
+                  evidence_to_collect="demand")
+    path.write_text(json.dumps(stored), encoding="utf-8")
+
+    assert daily_publish.main() == 1
+
+    assert mocks["publish_post"].call_count == 1
+    assert "stored_package_mode_mismatch" in capsys.readouterr().out

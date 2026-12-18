@@ -43,7 +43,7 @@ def test_R_02_fact_package_holds_the_listed_fields_and_no_placeholder():
     ):
         assert package[field] not in (None, "", [], {})
     assert package["origin"] == "known"
-    assert package["date_event"] == "2026-12-18" and package["date_published"] == "2026-12-18"
+    assert package["date_event"] == "2026-12-18" and package["date_published"] == "2026-12-19"
     assert package["agent_ready"] is True and package["agent_summary"] == SUMMARY
     for field in ("claim_id", "gate_policy", "gate_version", "gate_evaluated_at"):
         assert package[field]
@@ -88,3 +88,58 @@ def test_R_02_evidence_has_commit_links_only_for_a_public_repository():
     assert private == {"commits": [], "numbers": ["3"]}
     idea = pkg.build_evidence(is_public=lambda repo: True, **dict(kwargs, mode="idea_fallback"))
     assert idea == {"commits": [], "numbers": []}
+
+
+def test_R_01_a_failure_while_writing_leaves_no_package_and_no_temp_file(tmp_path, monkeypatch):
+    directory = tmp_path / "packages"
+
+    def boom(fd):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pkg.os, "fsync", boom)
+    with pytest.raises(OSError):
+        pkg.write_package(make_package(), directory)
+    assert list(directory.iterdir()) == []
+
+
+def test_R_01_a_concurrent_writer_that_wins_the_name_is_not_overwritten(tmp_path, monkeypatch):
+    directory = tmp_path / "packages"
+    other = make_package(response=dict(FACT_RESPONSE, post="Other text."))
+    real_link = pkg.os.link
+
+    def link_after_other_writer(src, dst):
+        monkeypatch.setattr(pkg.os, "link", real_link)
+        pkg.write_package(other, directory)  # the other writer takes the name first
+        return real_link(src, dst)
+
+    monkeypatch.setattr(pkg.os, "link", link_after_other_writer)
+    with pytest.raises(pkg.PackageConflictError):
+        pkg.write_package(make_package(), directory)
+    assert pkg.read_package(CONTENT_ID, directory)["post"] == "Other text."
+
+
+def test_R_02_a_nested_placeholder_is_rejected():
+    reasoning = dict(FACT_RESPONSE["reasoning"], tension="TBD")
+    with pytest.raises(pkg.PackageError):
+        make_package(response=dict(FACT_RESPONSE, reasoning=reasoning))
+
+
+def test_R_02_internal_terms_hold_private_repos_commit_texts_and_file_names():
+    brief = {"per_repo": [
+        {"name": "pub", "commit_messages": ["feat: public change"], "files_touched": ["docs/a.md"]},
+        {"name": "priv", "commit_messages": ["fix: private change"],
+         "commit_evidence": [{"sha": "a", "why": "because secret", "effect": None}],
+         "files_touched": ["src/x/y.py"]},
+    ]}
+    terms = pkg.collect_internal_terms(brief, lambda name: name == "pub")
+    assert terms["private_repos"] == ["priv"]
+    assert "because secret" in terms["commit_texts"] and "feat: public change" in terms["commit_texts"]
+    assert {"src/x/y.py", "y.py", "docs/a.md", "a.md"} <= set(terms["file_names"])
+
+
+def test_R_13_a_stored_package_gives_back_the_response_of_its_run():
+    response = pkg.response_from_package(make_package())
+    assert response["post"] == FACT_RESPONSE["post"] and response["automation_only_day"] is False
+    assert response["selected_cluster"] == "article-pipeline"
+    with pytest.raises(pkg.PackageError):
+        pkg.response_from_package(dict(make_package(), post=""))

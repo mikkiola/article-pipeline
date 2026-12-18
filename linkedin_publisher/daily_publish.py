@@ -295,6 +295,25 @@ def classify_gate_block(units: list, pre_filter_results: list[dict]) -> RunResul
     )
 
 
+def _package_dir() -> Path:
+    return Path(registry_writer.OUTPUT_DIR) / "packages"
+
+
+def _read_stored_package(content_id: str) -> dict | None:
+    """The package an earlier run saved for `content_id`, or None when there
+    is none or it cannot be used (unreadable, or missing what the Author
+    response needs). An unusable package is left alone: write_package then
+    reports the conflict instead of replacing it."""
+    try:
+        stored = cross_post_package.read_package(content_id, _package_dir())
+        if not isinstance(stored, dict):
+            return None
+        cross_post_package.response_from_package(stored)
+        return stored
+    except Exception:  # noqa: BLE001 — any unusable package is "no usable package"; never stops LinkedIn
+        return None
+
+
 def _check_agent_fields(
     response: dict, brief: dict, post_text: str, content_id: str
 ) -> tuple[dict | None, str | None]:
@@ -304,6 +323,9 @@ def _check_agent_fields(
         summary = daily_linkedin_author.validate_agent_fields(
             response, brief.get("mode"), brief, post=post_text, content_id=content_id
         )
+        for key, value in summary.items():
+            if cross_post_package.is_placeholder(value):
+                return None, f"{key}_placeholder"
         return summary, None
     except daily_linkedin_author.AgentFieldError as error:
         return None, error.reason
@@ -353,6 +375,9 @@ def _build_package(
         gate_version=GATE_VERSION,
         gate_evaluated_at=now,
         evidence=evidence,
+        internal_terms=cross_post_package.collect_internal_terms(
+            brief, daily_linkedin_author._check_repo_visibility
+        ),
         agent_summary=agent_summary,
         agent_failure_reason=agent_failure_reason,
     )
@@ -474,19 +499,44 @@ def run() -> RunResult:
     daily_brief_shaped = build_daily_brief_from_authoring_contexts(
         contexts, date=daily_brief["date"]
     )
-    # ADR-0059 Decision point 6: identity continuity is an input to
-    # generation, loaded here (not inside build_prompt/_build_fact_prompt
-    # itself) matching this function's own existing convention of
-    # assembling every generation input at this one call site before
-    # invoking daily_linkedin_author — the same place check_safety_pause_state()
-    # and check_token_preflight() are already called explicitly, rather
-    # than reached for deeper inside a prompt-building function.
-    author_identity_state = identity_state.load_identity_state()
-    recent_posts = identity_state.load_recent_posts()
-    prompt = daily_linkedin_author.build_prompt(
-        daily_brief_shaped, identity_state=author_identity_state, recent_posts=recent_posts
-    )
-    response = daily_linkedin_author.call_model(prompt)
+    # A package of this content_id saved by an earlier run whose LinkedIn
+    # publication failed holds the text that every channel must carry
+    # (SPEC.md requirement 70). A retry reuses that text and makes no model
+    # call; a new generation here would give LinkedIn a different text than
+    # the stored package.
+    stored_package = _read_stored_package(content_id)
+    if stored_package is not None and stored_package.get("mode") != daily_brief_shaped["mode"]:
+        # The brief of this date changed its mode after the package was saved.
+        # Neither text may reach LinkedIn: the channels would carry two texts.
+        print(f"Stored package of {content_id} has mode {stored_package.get('mode')!r}, the brief has "
+              f"{daily_brief_shaped['mode']!r} — no publish attempted.")
+        return RunResult(
+            Outcome.FAILED,
+            {
+                "error": "stored_package_mode_mismatch",
+                "publication": "not attempted",
+                "content_id": content_id,
+                "stored_mode": stored_package.get("mode"),
+                "brief_mode": daily_brief_shaped["mode"],
+            },
+        )
+    if stored_package is not None:
+        print(f"Stored package found for {content_id} — reusing its text, no model call.")
+        response = cross_post_package.response_from_package(stored_package)
+    else:
+        # ADR-0059 Decision point 6: identity continuity is an input to
+        # generation, loaded here (not inside build_prompt/_build_fact_prompt
+        # itself) matching this function's own existing convention of
+        # assembling every generation input at this one call site before
+        # invoking daily_linkedin_author — the same place check_safety_pause_state()
+        # and check_token_preflight() are already called explicitly, rather
+        # than reached for deeper inside a prompt-building function.
+        author_identity_state = identity_state.load_identity_state()
+        recent_posts = identity_state.load_recent_posts()
+        prompt = daily_linkedin_author.build_prompt(
+            daily_brief_shaped, identity_state=author_identity_state, recent_posts=recent_posts
+        )
+        response = daily_linkedin_author.call_model(prompt)
     daily_linkedin_author.validate_structured_response(
         response, daily_brief_shaped["mode"], daily_brief_shaped
     )
@@ -523,27 +573,37 @@ def run() -> RunResult:
     claim_id = None
     claim_id_error: Exception | None = None
     try:
-        claim_id = pick_representative_claim_id([ctx.claim_id for ctx in contexts])
+        # A reused package names the claim of the text it holds.
+        claim_id = (
+            stored_package["claim_id"]
+            if stored_package is not None
+            else pick_representative_claim_id([ctx.claim_id for ctx in contexts])
+        )
     except Exception as error:  # noqa: BLE001 — surfaces below, after publish, as before
         claim_id_error = error
 
-    agent_summary, agent_failure_reason = _check_agent_fields(
-        response, daily_brief_shaped, post_text, content_id
-    )
     package_path = None
-    try:
-        if claim_id_error is not None:
-            raise claim_id_error
-        package = _build_package(
-            content_id, response, daily_brief_shaped, daily_brief["date"], now, claim_id,
-            agent_summary, agent_failure_reason, post_text,
+    if stored_package is not None:
+        agent_summary = stored_package.get("agent_summary")
+        agent_failure_reason = stored_package.get("agent_failure_reason")
+        package_path = str(cross_post_package.package_path(content_id, _package_dir()))
+    else:
+        agent_summary, agent_failure_reason = _check_agent_fields(
+            response, daily_brief_shaped, post_text, content_id
         )
-        package_path = str(
-            cross_post_package.write_package(package, Path(registry_writer.OUTPUT_DIR) / "packages")
-        )
-        print(f"Package: {package_path}")
-    except Exception as error:  # noqa: BLE001 — reported, never retried, never stops LinkedIn
-        persistence_failures.append({"stage": "package", "error": f"{type(error).__name__}: {error}"})
+        try:
+            if claim_id_error is not None:
+                raise claim_id_error
+            package = _build_package(
+                content_id, response, daily_brief_shaped, daily_brief["date"], now, claim_id,
+                agent_summary, agent_failure_reason, post_text,
+            )
+            package_path = str(cross_post_package.write_package(package, _package_dir()))
+            print(f"Package: {package_path}")
+        except Exception as error:  # noqa: BLE001 — reported, never retried, never stops LinkedIn
+            persistence_failures.append(
+                {"stage": "package", "error": f"{type(error).__name__}: {error}"}
+            )
     agent_report = {
         "agent_ready": agent_summary is not None,
         "agent_not_ready_materials": 0 if agent_summary is not None else 1,
@@ -551,7 +611,20 @@ def run() -> RunResult:
         "package": package_path,
     }
 
-    post_url = linkedin_client.publish_post(post_text)
+    try:
+        post_url = linkedin_client.publish_post(post_text)
+    except Exception as error:  # noqa: BLE001 — the run report keeps what the run already knows
+        traceback.print_exc()
+        return RunResult(
+            Outcome.FAILED,
+            {
+                "error": f"{type(error).__name__}: {error}",
+                "publication": "failed",
+                "persistence_failures": persistence_failures,
+                "content_id": content_id,
+                **agent_report,
+            },
+        )
     print(f"Published: {post_url}")
 
     # From here on the post is live. Publication and persistence are

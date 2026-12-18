@@ -29,11 +29,7 @@ _COMPARISON_EXCLUDED_FIELDS = ("date_published", "gate_evaluated_at")
 
 _PLACEHOLDERS = {"", "tbd", "todo", "n/a", "na", "none", "null", "unknown", "placeholder"}
 
-_COMMON_FIELDS = (
-    "schema_version", "content_id", "mode", "date_event", "date_published",
-    "origin", "agent_ready", "agent_summary", "agent_failure_reason", "post",
-    "evidence", "claim_id", "gate_policy", "gate_version", "gate_evaluated_at",
-)
+_OPTIONAL_FIELDS = ("agent_summary", "agent_failure_reason")
 _FACT_FIELDS = ("selected_cluster", "supporting_facts", "reasoning")
 _IDEA_FALLBACK_FIELDS = ("fact_or_product", "emergent_property", "evidence_to_collect")
 
@@ -57,8 +53,43 @@ def package_path(content_id: str, directory: Path | None = None) -> Path:
     return (directory or package_dir()) / f"{content_id}.json"
 
 
-def _is_placeholder(value) -> bool:
+def is_placeholder(value) -> bool:
+    """A missing value, an empty string or a stand-in word such as "TBD"."""
     return value is None or (isinstance(value, str) and value.strip().lower() in _PLACEHOLDERS)
+
+
+def _has_placeholder(value) -> bool:
+    """is_placeholder, applied to every string and list item inside a value."""
+    if isinstance(value, dict):
+        return not value or any(_has_placeholder(v) for v in value.values())
+    if isinstance(value, list):
+        return not value or any(_has_placeholder(v) for v in value)
+    return is_placeholder(value)
+
+
+def collect_internal_terms(brief: dict, is_public) -> dict:
+    """The internal data of the source material that no public text may
+    contain (SPEC.md requirement 69): names of repositories that the live
+    visibility check does not confirm as public (a failed check counts as
+    not public), every commit text, and every file name. The package keeps
+    it so that the projection can check the public values."""
+    private_repos: list[str] = []
+    commit_texts: list[str] = []
+    file_names: list[str] = []
+    for entry in brief.get("per_repo", []):
+        name = entry.get("name")
+        if name and not is_public(name):
+            private_repos.append(name)
+        commit_texts.extend(entry.get("commit_messages", []))
+        for evidence in entry.get("commit_evidence", []):
+            commit_texts.extend(t for t in (evidence.get("why"), evidence.get("effect")) if t)
+        for path in entry.get("files_touched", []):
+            file_names.extend({path, path.rsplit("/", 1)[-1]})
+    return {
+        "private_repos": sorted(set(private_repos)),
+        "commit_texts": sorted(set(commit_texts)),
+        "file_names": sorted(set(file_names)),
+    }
 
 
 def build_evidence(
@@ -98,10 +129,12 @@ def build_package(
     gate_version: str,
     gate_evaluated_at: datetime,
     evidence: dict,
+    internal_terms: dict,
     agent_summary: dict | None,
     agent_failure_reason: str | None,
 ) -> dict:
-    """Builds the package or raises PackageError. No field holds a placeholder."""
+    """Builds the package or raises PackageError. No field holds a placeholder,
+    nested values included."""
     if mode not in ("fact", "idea_fallback"):
         raise PackageError(f"unknown mode {mode!r}")
     if (agent_summary is None) == (agent_failure_reason is None):
@@ -118,6 +151,7 @@ def build_package(
         "agent_failure_reason": agent_failure_reason,
         "post": response.get("post"),
         "evidence": evidence,
+        "internal_terms": internal_terms,
         "claim_id": claim_id,
         "gate_policy": gate_policy,
         "gate_version": gate_version,
@@ -127,19 +161,40 @@ def build_package(
     for field in mode_fields:
         package[field] = response.get(field)
 
-    optional = {"agent_summary", "agent_failure_reason"}
-    for field in (*_COMMON_FIELDS, *mode_fields):
-        if field in optional:
+    for field, value in package.items():
+        if field in _OPTIONAL_FIELDS or field in ("evidence", "internal_terms"):
             continue
-        if field not in package or _is_placeholder(package[field]):
+        if _has_placeholder(value):
             raise PackageError(f"package field {field!r} is missing or a placeholder")
+    for field in (*mode_fields, "evidence", "internal_terms"):
+        if field not in package:
+            raise PackageError(f"package field {field!r} is missing")
     if package["agent_ready"]:
         for key, value in package["agent_summary"].items():
-            if _is_placeholder(value):
+            if is_placeholder(value):
                 raise PackageError(f"agent_summary field {key!r} is a placeholder")
-    elif _is_placeholder(package["agent_failure_reason"]):
+    elif is_placeholder(package["agent_failure_reason"]):
         raise PackageError("agent_failure_reason is a placeholder")
     return package
+
+
+def response_from_package(package: dict) -> dict:
+    """Rebuilds the Author response of a stored package, so a retry after a
+    failed LinkedIn publication reuses the stored text and makes no model
+    call (SPEC.md requirement 70: the channels carry one text). Raises
+    PackageError when the package lacks what the response needs."""
+    mode = package.get("mode")
+    if mode not in ("fact", "idea_fallback"):
+        raise PackageError(f"stored package has unknown mode {mode!r}")
+    fields = _FACT_FIELDS if mode == "fact" else _IDEA_FALLBACK_FIELDS
+    response = {"post": package.get("post")}
+    for field in fields:
+        response[field] = package.get(field)
+    if mode == "fact":
+        response["automation_only_day"] = False
+    if any(is_placeholder(v) for v in response.values() if not isinstance(v, (bool, list, dict))):
+        raise PackageError("stored package holds a missing or placeholder value")
+    return response
 
 
 def _serialize(package: dict) -> str:

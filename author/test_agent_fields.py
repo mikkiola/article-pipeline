@@ -158,3 +158,45 @@ def test_R_04_an_unknown_selected_cluster_is_a_failure_not_a_crash():
     with pytest.raises(author_llm.AgentFieldError) as caught:
         _validate(_fact_response(selected_cluster="nope"))
     assert caught.value.reason == "selected_cluster_unknown"
+
+
+def test_R_04_a_signed_number_is_not_the_same_number():
+    with pytest.raises(author_llm.AgentFieldError) as caught:
+        _validate(_fact_response(claim="I touched -1 files."))
+    assert caught.value.reason == "claim_number_not_in_facts"
+
+
+def test_R_04_the_count_of_facts_is_not_an_allowed_number():
+    # The cluster holds 4 facts, but 4 stands in none of them.
+    with pytest.raises(author_llm.AgentFieldError):
+        _validate(_fact_response(claim="I made 4 commits."))
+
+
+@pytest.mark.parametrize("claim,mode_brief", [
+    ("I saved three hours.", SAMPLE_FACT_DAILY_BRIEF),
+    ("It could save three hours.", SAMPLE_IDEA_FALLBACK_DAILY_BRIEF),
+])
+def test_R_04_a_number_written_as_a_word_is_checked_like_a_digit(claim, mode_brief):
+    mode = mode_brief["mode"]
+    response = _fact_response(claim=claim, claim_status="hypothesis" if mode == "idea_fallback" else "observed_fact")
+    with pytest.raises(author_llm.AgentFieldError) as caught:
+        _validate(response, mode, mode_brief)
+    assert caught.value.reason == "claim_number_not_in_facts"
+
+
+def test_R_04_a_number_word_that_matches_a_fact_passes():
+    assert _validate(_fact_response(claim="I made two commits."))
+
+
+@pytest.mark.parametrize("bad_title", [
+    "hello, I fixed it",
+    "The maintainer fixed it",
+    "She moved the pilot",
+])
+def test_R_04_greeting_and_third_person_titles_fall_back(bad_title):
+    assert _validate(_fact_response(title=bad_title))["title"] == "I moved the pilot to a manifest."
+
+
+def test_R_04_a_hyphenated_date_or_range_is_not_a_signed_number():
+    found = author_llm._NUMBER_RE.findall("2026-12-18 and 3-5 files, -1 left")
+    assert found == ["2026", "12", "18", "3", "5", "-1"]

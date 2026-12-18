@@ -707,8 +707,10 @@ nothing to the goal file.
    branch and before `publish_post`
    (`linkedin_publisher/daily_publish.py:450`). The call of
    `pick_representative_claim_id` (line 474) moves before `publish_post`,
-   so that the package holds `claim_id`. The write is atomic (a
-   temporary file in the same directory, then a rename). An existing
+   so that the package holds `claim_id`. The write is atomic and
+   never replaces a file (a temporary file in the same directory, a hard
+   link of it to the final name, which fails when the name exists, then
+   removal of the temporary file). An existing
    package of the same `content_id` with different content is an error,
    never an overwrite, as `write_record` does for a Registry record. A
    failed write is recorded as a persistence failure and does not stop
@@ -772,7 +774,9 @@ nothing to the goal file.
    `github_pages`. This is a contract change under C-11: an ADR records
    it, and it is not implemented before the Owner accepts it.
 69. **Public projection (R-12).** `cross_post/projection.py` copies the
-   whitelisted fields and nothing else. The secret scanner reuses
+   whitelisted fields and nothing else, and refuses a package whose text
+   fields hold a private repository name, a verbatim commit text or a file
+   name of the source material. The secret scanner reuses
    `habr_draft/secret_scan.py` as a library (U-05).
 70. **Text equality (R-13).** No design decision.
 71. **DEV disclosure (R-14).** No design decision.
@@ -994,12 +998,12 @@ end-to-end.
 - [ ] Package written before `publish_post`, and the Author agent fields (risk: high)
   verify: tests R_01 to R_05, offline, with `call_model` simulated
   done-when: requirements 58 to 62 are MET by the reviewer from tool records
-  status: written, not yet MET: `cross_post/package.py`, `author/daily_linkedin_author.py` (`validate_agent_fields`, prompt blocks) and `linkedin_publisher/daily_publish.py` changed, with tests R_01 to R_05. The package path is `packages/linkedin-YYYY-MM-DD.json` in the Registry store; a missing agent field leaves `agent_ready: false` and the run report carries `agent_not_ready_materials` and the reason code. The pinned hash of the idea_fallback prompt in `author/test_daily_linkedin_author.py` changed because that prompt now asks for the five agent fields. A `code-reviewer` pass returned no BLOCKER or HIGH finding; the external review has not run
+  status: written, not yet MET: `cross_post/package.py`, `author/daily_linkedin_author.py` (`validate_agent_fields`, prompt blocks) and `linkedin_publisher/daily_publish.py` changed, with tests R_01 to R_05. The package path is `packages/linkedin-YYYY-MM-DD.json` in the Registry store; a missing agent field leaves `agent_ready: false` and the run report carries `agent_not_ready_materials` and the reason code. The pinned hash of the idea_fallback prompt in `author/test_daily_linkedin_author.py` changed because that prompt now asks for the five agent fields. A retry after a failed LinkedIn publication reuses the stored package text and makes no model call. The first external review pass found two HIGH defects and they are fixed; the second pass has not run
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 - [ ] Public projection, one renderer and the secret scan (risk: high)
   verify: tests R_12, R_13, R_21
   done-when: requirements 69, 70 and 78 are MET by the reviewer from tool records
-  status: written, not yet MET: `cross_post/projection.py` (whitelist projection, secret gate over `habr_draft/secret_scan.py`) and `cross_post/render.py` (one renderer: Markdown, JSON, DEV body), with tests R_12, R_13, R_21. `PublicConfig` (author, license, license URL, Pages base URL, AI disclosure) has no default and is supplied by the delivery step (Sprint 3); the Pages path of a material is `materials/linkedin-YYYY-MM-DD.html`. No Owner value for the public author name or the Pages base URL exists yet. The external review has not run
+  status: written, not yet MET: `cross_post/projection.py` (whitelist projection, secret gate over `habr_draft/secret_scan.py`) and `cross_post/render.py` (one renderer: Markdown, JSON, DEV body), with tests R_12, R_13, R_21. `PublicConfig` (author, license, license URL, Pages base URL, AI disclosure) has no default and is supplied by the delivery step (Sprint 3); the Pages path of a material is `materials/linkedin-YYYY-MM-DD.html`. No Owner value for the public author name or the Pages base URL exists yet. The projection refuses a package whose text fields hold a private repository name, a verbatim commit text of 12 or more characters, or a file name of 6 or more characters (shorter strings occur in ordinary prose). A post that holds a `## Claim` line or starts with `---` is refused by the renderer, so such a material is not delivered. `check_public_values` and `build_projection` have no production caller until Sprint 3, and the LinkedIn post is not covered by that check. The length limits and a repository name of any length (a short name refuses any text that holds it as a word) are accepted limits. A stored package whose mode differs from the brief of its date stops the run before LinkedIn with the diagnostic `stored_package_mode_mismatch`. The second external review pass has not run
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 3: M10 delivery adapters

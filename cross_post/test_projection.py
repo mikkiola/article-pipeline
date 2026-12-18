@@ -3,7 +3,7 @@ import json
 import pytest
 
 from cross_post import projection as proj
-from cross_post.testsupport import FACT_RESPONSE, make_config, make_package
+from cross_post.testsupport import FACT_RESPONSE, SUMMARY, make_config, make_package
 
 
 def _projection():
@@ -77,3 +77,62 @@ def test_R_12_a_scan_that_cannot_run_is_an_error_not_a_pass(tmp_path):
 
     with pytest.raises(secret_scan.SecretScanError):
         secret_scan.load_patterns(tmp_path / "missing.toml")
+
+
+def _projection_error(**overrides):
+    response = dict(FACT_RESPONSE, **overrides.pop("response", {}))
+    summary = dict(SUMMARY, **overrides.pop("summary", {}))
+    package = make_package(response=response, summary=summary, evidence={"commits": [], "numbers": []})
+    with pytest.raises(proj.ProjectionError) as caught:
+        proj.build_projection(package, make_config())
+    return str(caught.value)
+
+
+def test_R_12_a_private_repository_name_in_any_text_field_refuses_the_projection():
+    for field, where in (("post", "response"), ("claim", "summary"), ("limits", "summary"),
+                         ("title", "summary"), ("question", "summary")):
+        message = _projection_error(**{where: {field: "I changed Secret-Private-Repo today."}})
+        assert message == f"{field} holds a private repository name"
+        assert "Secret-Private" not in message
+
+
+def test_R_12_a_verbatim_commit_text_refuses_the_projection():
+    message = _projection_error(summary={"claim": "I did fix(auth):   rotate PROD token last night."})
+    assert message == "claim holds a verbatim commit text"
+
+
+def test_R_12_a_file_name_of_the_source_refuses_the_projection():
+    message = _projection_error(response={"post": "I edited infra/prod.env and then slept."})
+    assert message == "post holds a file name of the source material"
+
+
+def test_R_12_values_that_merely_resemble_internal_terms_pass():
+    package = make_package(
+        response=dict(FACT_RESPONSE, post="I fixed the retry guard in 3 days. A private repository stays private."),
+    )
+    assert proj.build_projection(package, make_config())["post"].startswith("I fixed")
+
+
+def test_R_12_a_package_without_internal_terms_is_not_projected():
+    package = make_package()
+    del package["internal_terms"]
+    with pytest.raises(proj.ProjectionError):
+        proj.build_projection(package, make_config())
+
+
+def test_R_12_every_published_artifact_is_scanned_including_the_devto_body(monkeypatch):
+    from cross_post import render
+
+    projection = proj.build_projection(make_package(), make_config())
+    rendered = render.render_material(projection)
+    scanned = {}
+    monkeypatch.setattr(proj, "assert_no_secrets", lambda artifacts, patterns=None: scanned.update(artifacts))
+    proj.scan_material(rendered)
+    assert scanned == {"markdown": rendered.markdown, "json": rendered.json_text,
+                       "devto_body": rendered.body_markdown}
+    secret = "gh" + "p_" + "D" * 36
+    leaky = render.RenderedMaterial("clean", "clean", f"body {secret}")
+    monkeypatch.undo()
+    with pytest.raises(proj.SecretFoundError) as caught:
+        proj.scan_material(leaky)
+    assert caught.value.findings == [{"artifact": "devto_body", "pattern_id": "github-token", "count": 1}]
