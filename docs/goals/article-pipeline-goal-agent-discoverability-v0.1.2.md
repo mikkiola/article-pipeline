@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1.1 (equals the version in the file name). Replaces 0.1.0 |
-| Status | ACCEPTED: the Owner accepted version 0.1.0 on 2026-12-17 11:21 UTC and released 0.1.1 with her answer "1" on 2026-12-17 13:47 UTC (keep CC BY 4.0, issue the amendment). She accepted the Russian text and ordered this translation on 2026-12-17 13:49 UTC; she has not read the translation. Any later edit creates a new version |
-| Date | 2026-12-17 |
-| Source of the Russian text approved by the Owner | `article-pipeline-goal-agent-discoverability-v0.1.1.md` (Russian), SHA-256 `e28e2be0771a1e231e611c0bd163176c868a397a23eecc171e7ab20c5e5e543e`. The Russian file is not tracked in the repository. A hash identifies the Russian bytes only; it does not show that the translation keeps the meaning |
+| Version | 0.1.2 (equals the version in the file name). Replaces 0.1.1 |
+| Status | ACCEPTED: the Owner accepted version 0.1.0 on 2026-12-17 11:21 UTC and released 0.1.1 with her answer "1" on 2026-12-17 13:47 UTC (keep CC BY 4.0, issue the amendment). She accepted the Russian text and ordered the translation on 2026-12-17 13:49 UTC; she has not read the translation. ACCEPTED applies to the text of version 0.1.1. Version 0.1.2 changes only section 2 and OPEN-01 (goal G106). The Owner has not reviewed the 0.1.2 wording: review pending. Any later edit creates a new version |
+| Date | 2026-12-18 |
+| Source of the Russian text approved by the Owner | `article-pipeline-goal-agent-discoverability-v0.1.1.md` (Russian), SHA-256 `e28e2be0771a1e231e611c0bd163176c868a397a23eecc171e7ab20c5e5e543e`. The Russian file is not tracked in the repository. It is the source of every section except section 2 and OPEN-01, which version 0.1.2 amends. A hash identifies the Russian bytes only; it does not show that the translation keeps the meaning |
 | Reader | The AI agent that implements the feature (TX-7) |
 
 The key words MUST and MUST NOT mark an obligation. A requirement without them is not mandatory.
@@ -18,7 +18,7 @@ The research question of the iteration: did the existing knowledge become more u
 
 ## 2. Link to the goal registry
 
-No goal of `SYSTEM_GOALS.md` is assigned. The agent MUST NOT choose a goal, write to `SYSTEM_GOALS.md` or link the iteration to a goal (OPEN-01).
+The goal of the iteration is G106 in `SYSTEM_GOALS.md`, read at goals commit `9fc8917797e73e4e96307371affb238e9265d8ec`. The agent MUST NOT write to `SYSTEM_GOALS.md`, choose another goal, or mark G106 achieved (OPEN-01).
 
 ## 3. Definitions
 
@@ -100,7 +100,7 @@ All eight decisions were accepted by the Owner's message in the thread on 2026-1
 
 | ID | Decision | Status |
 |---|---|---|
-| OPEN-01 | Agent Discoverability v0.1.0 is a separate iteration of Article Pipeline. G057 MUST NOT be changed or extended implicitly. The Owner formalizes the registry goal and the mission under the registry rules; the agent MUST NOT invent an identifier. Implementation MUST NOT begin until the Owner has formalized the mission of the iteration | accepted |
+| OPEN-01 | Agent Discoverability is a separate iteration of Article Pipeline under the registry goal G106. G057 MUST NOT be changed or extended implicitly. The agent MUST NOT invent a goal identifier. The Owner formalized the mission in `CURRENT_MISSION.md` on 2026-12-18 | accepted |
 | OPEN-02 | The public repository `engineering-knowledge` for Markdown, JSON and GitHub Pages; a separate deploy key under C-08; the private key in the secrets of the private runtime. Creation of the repository and the access setup MUST happen only after permission to implement | accepted |
 | OPEN-03 | License CC BY 4.0 for the public author texts and their structured representations, within the Owner's rights; the author, the permanent URL and a link to the license are stated (field `license` per R-12). The license does not cover the source code of the tools, Brain and private bases, private research, internal data and reasoning, or third-party materials; materials with unknown rights MUST NOT enter the licensed package. Licenses of existing repositories MUST NOT change. The CC BY 4.0 license is irrevocable: legal code, sections 2(a)(1) and 6(c), `creativecommons.org/licenses/by/4.0/legalcode.en`, read 2026-12-17. Stopping distribution does not end the license for those who already received the material. The license does not restrict commercial use: any recipient, including a competitor, may copy, adapt and sell the material while giving the author, a link and the license. The Owner weighed the divergence from ADR-0078 ("we sell the result") and kept the decision. The license takes effect at the first publication in the public repository. For a material whose post relies on a unit with the `license` of a third-party source (`strategy_layer/contract.py`, field `license`), CC BY 4.0 applies only to the author's own wording; verbatim quotations of the source MUST NOT go beyond the terms of the source license | accepted |
 | OPEN-04 | The archive pace is set by R-15 and R-17 | accepted |

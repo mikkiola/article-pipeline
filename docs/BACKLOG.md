@@ -3897,7 +3897,7 @@ observation:
       the result here.
 - Deferred: both cases need a real failing run. A deliberate failure of the
   production workflow is an unplanned external operation. It needs the Owner's word
-  (`docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md`, C-04).
+  (`docs/goals/article-pipeline-goal-agent-discoverability-v0.1.2.md`, C-04).
 
 **Source.** `CURRENT_MISSION.md` at commit `7ce7f0b`, and the Owner's message of
 2026-12-18.
