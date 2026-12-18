@@ -3874,3 +3874,29 @@ claim_extraction/output`), so it needs a new input before it can run.
 
 **Source.** Owner message of 2026-12-10 and a repository and web investigation in the same
 session. Linkup terms were read through a fetch tool, not verified by a lawyer.
+
+### [B-090] P2 — Observe `FAILED_INTEGRITY` and failed-run persistence on scheduled runs
+
+Found: 2026-12-18, the Owner replaced the active mission (run outcomes, G057) with
+Agent Discoverability and instructed that the old mission is not set to `DONE`
+without confirmed completion criteria. Two items of its
+`DONE WHEN` have no observation:
+
+- A scheduled run that ends `FAILED_INTEGRITY` is not observed. `gh run list` and
+  `gh run view --log` on `mikkiola/article-pipeline-runtime`, read 2026-12-10, showed
+  18 `FAILED` runs between 2026-10-22 and 2026-12-04 and `PUBLISHED` on 2026-12-08 and
+  2026-12-09, and no `FAILED_INTEGRITY` outcome (`git show 7ce7f0b:CURRENT_MISSION.md`).
+- Persistence of changed Registry and state files on a failed run is not observed. In
+  run `46642118382` (2026-12-01) the step "Commit and push Registry output" succeeded,
+  and the run stopped at the token preflight before any Registry or state write.
+
+[B-072] stays closed (Owner decision 2026-10-20).
+
+- [ ] When a scheduled run ends `FAILED_INTEGRITY`, or fails after a Registry or state
+      write, read its log and `gh run view --json jobs`, and record the result here.
+- Deferred: both cases need a real failing run. A deliberate failure of the production
+  workflow is an unplanned external operation that needs the Owner's word (goal file
+  `docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md`, C-04).
+
+**Source.** `CURRENT_MISSION.md` at commit `7ce7f0b`, and the Owner's switch message of
+2026-12-18.

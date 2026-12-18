@@ -4,115 +4,68 @@
 ID: G057
 Title: see SYSTEM_GOALS.md, G057
 Source: ../SYSTEM_GOALS.md
-Goals commit: f1c91037291c0eb8514017e74a00d5c59de1644d
+Goals commit: 344625d415d1a086d8a30341957fff7c10118a53
 Reference: docs/PROJECT.md
 
 ## NOW
-Make every run of linkedin_publisher/daily_publish.py resolve to exactly one
-named outcome with a fixed exit code, and expose that outcome in the scheduled
-workflow, instead of relying on bare process exit and "no files to commit".
+Deliver the daily material to DEV.to, GitHub Markdown and GitHub Pages from one
+stored package with no extra LLM call, and run the discoverability experiment.
+Specification: [docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.1.md).
 
 ## CURRENT STEP
-Code, tests, SPEC.md FR41 and ADR-0067 are in `dbd9027` on `main` (2026-10-16);
-this status text is in the docs commit that follows it. The runtime workflow
-change was pushed to the runtime repository before the code push, as required.
-Four scheduled runs have occurred on the runtime workflow at `1721000`
-(2026-10-17, 10-18, 10-19, 10-20): `OUTCOME=PUBLISHED` on 10-17, 10-18 and 10-20,
-`OUTCOME=SKIPPED_AUTOMATION_ONLY` on 10-19, all `exit_code=0`, read from their
-literal logs. [B-072] was closed on 2026-10-20 on owner-accepted code, test and
-workflow-YAML evidence, not on an observed failure.
-Later runs (read 2026-12-10, `gh run list` and `gh run view --log` on the runtime
-repository): 18 scheduled runs between 2026-10-22 and 2026-12-04 concluded
-`failure` with `OUTCOME=FAILED`. No `FAILED_INTEGRITY` outcome is observed. The
-runs of 2026-12-08 and 2026-12-09 logged `OUTCOME=PUBLISHED`.
-
-## WHY
-The previous G057 mission restored publishing and logged [B-072] and [B-073]
-as residual risks, not fixed. Gate-blocked days and automation-only days end
-`success` with no trace beyond the run log (scheduled runs 2026-10-11 to
-2026-10-14 are four such days), and a schema-incompatible brief on 2026-10-02
-produced a green run with a generic block reason.
-The diagnostic of a failed integrity check is kept only in the run log and,
-once the runtime workflow exposes them, the job summary and the outcome file,
-within the GitHub Actions retention of the repository; it is not a durable
-archive.
+Mission switched by the Owner on 2026-12-18. The Owner approved the plan on the
+same day (the plan file is outside the repository). The link to G057 follows her
+conditional instruction of the same message ("if it fits, use the existing ID");
+the fit is an interpretation, and section 2 of the goal file, which says that no
+goal is assigned, predates it. Implementation has not started (`git ls-files
+cross_post` prints nothing). SP-7 requires an active SPEC for this work (it
+publishes externally, touches secrets and access, and adds a contract); the
+session MUST NOT start `/spec` and waits for the Owner's command (SP-2). First
+change after the SPEC: the runtime workflow steps, channels off.
 
 ## DONE WHEN
-- daily_publish.py resolves each run to one of PUBLISHED,
-  SKIPPED_NO_ELIGIBLE_CONTENT, SKIPPED_SAFETY_PAUSE,
-  SKIPPED_ALREADY_PUBLISHED, SKIPPED_AUTOMATION_ONLY (exit 0) or
-  FAILED_INTEGRITY, FAILED (exit 1), each proven by a named test.
-- FAILED_INTEGRITY fires only on a gate block caused by a confirmed integrity
-  violation; existing per-unit exclusion with valid-unit continuation is
-  unchanged.
-- A schema-incompatible brief yields FAILED_INTEGRITY carrying the specific
-  "schema_version=<n>, expected <m>" diagnostic, with no model call, no
-  publish and no block PublicationRecord.
-- A persistence failure after a confirmed publish fails the job, preserves the
-  returned URL, and makes exactly one publish call.
-- The runtime workflow exposes the outcome and persists Registry and state
-  files on a failed run, confirmed by the literal log or job summary of the
-  first scheduled run after rollout. The FAILED_INTEGRITY diagnostic there is
-  retained only within the repository's GitHub Actions retention. (2026-10-20: the
-  failed-run part is accepted by the owner on code, tests and workflow YAML;
-  see BLOCKERS for what later runs show.)
-- The SPEC.md run-outcome requirement, the ADR and the BACKLOG status note
-  listed in the plan are in place.
+- The technical result of section 9 of the goal file is PASS, with all of its
+  conditions: requirements R-01 to R-21 are each MET, the independent review has
+  no blocking finding, one `agent_ready` material is delivered to the four
+  channels, a rerun creates no duplicate, and the Owner accepted the schema
+  change under C-11.
+- The experiment R-20 ran on days 1, 3 and 7 after the first delivered
+  material, and its results are recorded.
 
 ## IN SCOPE
-- linkedin_publisher/daily_publish.py and its tests
-- the runtime repository's scheduled workflow (separate repository, separate
-  change)
-- SPEC.md run-outcome requirement and FR9 clarification, one ADR, a status
-  note under [B-072]
-- Owner-directed 2026-10-16 and 2026-10-20, under [B-071] (SPEC.md M9):
-  simplifying the Habr draft fragment-admission rule to an author check, and
-  the Habr draft track that carries it: `habr_draft/` code and tests, ADR-0068
-  to ADR-0071, SPEC.md M9 (requirements 42-57), the regenerated ADR index, and
-  the two items filed as [B-077] and [B-078]. The owner committed and pushed
-  the track to `main` on 2026-10-20 (`c2314b3`, `a098689`, `2bd02c4`,
-  `48b2712`), including `author/daily_linkedin_author.py` (`call_model`
-  keyword-only parameters for the Habr path; LinkedIn defaults unchanged;
-  their tests are in `3432cfa`) and ADR-0068 (the Q rubric decision). A
-  one-time exception to the Habr line below; further Habr Draft Automation
-  work stays out of scope.
-- [B-080]: repin ToolTempest to `84519ca4de355fd71d35380b3970f28925fdc4e6`;
-  remove `sync-tooling.sh`; remove the `git ls-remote` drift warning from the
-  pre-push hook; replace the hand copy of item 7 in the Constitution with a
-  link to the managed contract file.
-- Redact secret values in the pre-push secret scan output by adding the
-  scanner's redaction option to the existing invocation; what the scan covers
-  does not change.
-
-Mission amended by Owner decision, 2026-11-05
-
-Mission amended by Owner decision, 2026-11-18
+- the `cross_post` package
+- the agent fields of the Author, and the package write in
+  `linkedin_publisher/daily_publish.py`
+- the new `platform` values of `PublicationRecord` and the ADR for them. The
+  names `devto`, `github_md` and `github_pages` are the proposal in point 5 of
+  the approved plan; the Owner accepts the exact change under C-11
+- the new steps of the runtime workflow (separate repository, separate change,
+  before the code)
+- the public repository `engineering-knowledge`, after the Owner's permission
+- SPEC entries, ADRs and the runbook for this work
 
 ## OUT OF SCOPE
-- [B-073] (stays a separate backlog item) and [B-069]
-- [B-076]'s record type, any new Registry record, any new gate_status value
-- the PublicationRecord schema, writer semantics, pre_filter, the Collector
-  adapter
-- Collector repository changes, including a cross-repository schema-constant
-  check
-- retries, a write-ahead intent record, new channels, observability redesign
-- the Habr Draft Automation track, except the work listed under IN SCOPE
-- closing [B-072] on the strength of this mission alone (it was closed on
-  2026-10-20 by owner decision, not on this mission's evidence alone)
-- Any push other than one the owner approves explicitly
+- the order of the LinkedIn token check, the schedule, writer semantics,
+  `pre_filter`, the Collector adapter
+- [B-069], [B-073], [B-076] and any new `gate_status` value
+- bulk delivery of the archive
+- analytics, GitHub traffic, monetization, new models, new services
+- the Habr track
+- any push other than one the Owner approves explicitly
 
 ## BLOCKERS
-- Scheduled-run confirmation is partial. A red job on `OUTCOME=FAILED` is
-  observed. Not observed: a `FAILED_INTEGRITY` run, and persistence of changed
-  Registry and state files on a failed run. In run `46642118382` (2026-12-01) the
-  step "Commit and push Registry output" succeeded (`gh run view 46642118382
-  --json jobs` on the runtime repository), but the run stopped at the token
-  preflight (`gh run view 46642118382 --log`), before any Registry or state write.
-  [B-072] stays closed (owner decision 2026-10-20).
-- Rollout order (followed on 2026-10-16: runtime workflow first, then the code):
-  the runtime workflow change goes out before or together with the code, never
-  after; without it, local Registry and state writes made before a failed run
-  are dropped silently.
+- A SPEC for this work does not exist; the Owner starts `/spec` (SP-2, SP-7).
+- The Owner decides: creation of `engineering-knowledge` and its deploy key; the
+  first real run (the model, the credential source and the cost are named
+  first); enabling each channel.
+- Open facts U-01 to U-07 of section 8 of the goal file, including the Author
+  model and budget (U-01) and the third-party license check (U-07), are not yet
+  established.
+
+## PREVIOUS MISSION (G057, run outcomes and workflow persistence): superseded, not DONE
+The Owner switched the active task on 2026-12-18 (MC-5). `STATUS` was not set
+to `DONE`: two items of its `DONE WHEN` have no observation. They are tracked
+in [B-090]. The full text is shown by `git show 7ce7f0b:CURRENT_MISSION.md`.
 
 ## PREVIOUS MISSION COMPLETION (G057 restore of the daily LinkedIn auto-publish, historical — superseded by this mission)
 DONE WHEN was satisfied by the first scheduled run after the fixes:
