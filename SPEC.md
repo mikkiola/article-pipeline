@@ -747,9 +747,9 @@ nothing to the goal file.
    the job has none. One exception to "every existing step unchanged":
    the dependency install step gains `id: install`, so the new steps can
    test its conclusion. The Codex review of `article-pipeline-runtime`
-   `1721000..9624684` (2026-12-18) compared the YAML and found the existing
-   steps' commands and conditions equal to the base; no workflow run was
-   observed. Owner confirmation of the exception: pending.
+   `1721000..9624684` (2026-12-18) found no change to the existing steps' commands and
+   conditions other than this line (YAML comparison; no workflow run was
+   observed). Owner confirmation of the exception: pending.
 65. **Delivery states (R-08).** One state file per channel and material
    under `delivery/`. A POST that times out, loses its response, or
    breaks off after sending writes `unknown` and is not repeated in the
@@ -1065,8 +1065,8 @@ source.
   the `platform` proposal (68), the runtime steps and per-channel
   switches (64), Pages confirmation by `content_id` (75), and the three
   experiment fields (77).
-- The Owner's acceptance of the exact schema change under C-11 (68) is
-  open.
+- The Owner accepted the exact schema change under C-11 (68) on
+  2026-12-18; ADR-0079 records it.
 - A push, a real run, a real publication, the creation of the public
   repository and its deploy key, and enabling each channel need the
   Owner's separate word (goal file C-04, C-05).
