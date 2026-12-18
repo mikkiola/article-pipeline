@@ -1,8 +1,9 @@
 # Current Mission
 
 ## GOAL
-ID: G106
-Title: see SYSTEM_GOALS.md, G106
+ID: G057
+Title: see SYSTEM_GOALS.md, G057
+Milestone M10 only: G106 (see SYSTEM_GOALS.md, G106)
 Source: ../SYSTEM_GOALS.md
 Goals commit: 9fc8917797e73e4e96307371affb238e9265d8ec
 Reference: docs/PROJECT.md
@@ -61,8 +62,6 @@ the runtime workflow change of M10, every channel off.
 - Facts U-01 to U-07 (goal file, section 8) are not verified. They include
   the Author model and budget (U-01) and the third-party license check
   (U-07).
-- The Owner decides whether `GOAL` stays G106 for the whole SPEC (MC-2,
-  MC-3).
 
 ## PREVIOUS MISSIONS: superseded
 The previous mission (G057, run outcomes) is not `DONE`. [B-090] tracks its two
