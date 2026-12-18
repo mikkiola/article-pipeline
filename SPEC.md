@@ -18,6 +18,15 @@ alerts — never gating a publish decision), and a weekly job turns
 accumulated feedback into monitored, owner-approved Author prompt changes
 (ADR-0050, ADR-0052).
 
+M10 (Agent Discoverability, requirements 58 to 78) was added on
+2026-12-18. The Owner defined the active task as this whole SPEC,
+implemented as one pipeline, so this file still describes one task. M10
+delivers each daily material once, from one stored package, to DEV.to,
+GitHub Markdown and GitHub Pages for third-party AI agents (registry
+goal G106). Its requirement source is
+`docs/goals/article-pipeline-goal-agent-discoverability-v0.1.2.md`
+(the goal file), which owns every M10 obligation.
+
 **Glossary (resolves a real naming collision found in this repo's `/spec`
 pre-spec check):**
 - **Owner Verdict** — the owner's post-publication feedback
@@ -52,6 +61,11 @@ pre-spec check):**
   (L1, Habr platform rules, project requirements, Q), revises it
   within a fixed bound, and saves a run report that never claims
   publication approval.
+- [ ] M10 — Each daily material is delivered once, from one stored
+  package and with no extra model call, to DEV.to, GitHub Markdown and
+  GitHub Pages in a form that a third-party AI agent can find, verify
+  and use. A small experiment records whether agents did (registry goal
+  G106).
 
 ## Tech Stack
 
@@ -84,6 +98,14 @@ grep — none exist here today):
   (not performed in the MVP). Whether the GitHub App installation
   reaches the unattended runtime with read access to the three
   allow-listed repositories is a stated precondition (requirement 44).
+- **M10 reuses, and adds no new service for:** the existing Author call
+  (one call per new material, no second call), the Registry writer,
+  `habr_draft/secret_scan.py` as a library (the Habr package stays
+  inactive), the repository visibility check, and the runtime workflow
+  of `article-pipeline-runtime`. New code lives in a `cross_post/`
+  package. DEV.to is reached through its public REST API. GitHub
+  Markdown and GitHub Pages share one public repository, written through
+  a deploy key that only the private runtime holds.
 
 ## Detailed Requirements
 
@@ -672,6 +694,101 @@ must be re-read from the page when the checks are planned.
    per-run spend limit and the fragment-volume cap are owner
    configuration with no default.
 
+### Functional Requirements — M10: Agent Discoverability
+
+Requirements 58 to 78 are added to the requirements 1 to 57 above. Requirement 57 plus n implements R-n of the goal file. Each entry names
+the design decision only. An entry that says "no design decision" adds
+nothing to the goal file.
+
+58. **Package before any external write (R-01).** `cross_post/package.py`
+   writes `packages/linkedin-YYYY-MM-DD.json` in the Registry store,
+   inside `run()` after response validation and the automation-only
+   branch and before `publish_post`
+   (`linkedin_publisher/daily_publish.py:450`). The call of
+   `pick_representative_claim_id` (line 474) moves before `publish_post`,
+   so that the package holds `claim_id`. The write is atomic (a
+   temporary file in the same directory, then a rename). An existing
+   package of the same `content_id` with different content is an error,
+   never an overwrite, as `write_record` does for a Registry record. A
+   failed write is recorded as a persistence failure and does not stop
+   the LinkedIn publication.
+59. **Package fields (R-02).** The package also carries `claim_id`,
+   `gate_policy`, `gate_version` and `gate_evaluated_at`, captured in
+   the run that created the material, because the channel Registry
+   records need them (requirement 68). No field holds a placeholder.
+60. **One Author call (R-03).** The Author prompt and response gain the
+   agent fields `title`, `question`, `claim`, `claim_status` and
+   `limits`. `call_model` is called once per new material.
+61. **Agent field check (R-04).** `validate_agent_fields()` is a
+   separate function. `validate_structured_response`
+   (`author/daily_linkedin_author.py:851`) is not changed.
+62. **Agent field failure (R-05).** The run report counts the materials
+   with `agent_ready: false` and names the reason. The package and the
+   delivery rule of R-05 apply in full.
+63. **Safety pause (R-06).** The delivery step calls
+   `check_safety_pause_state()` (`linkedin_publisher/safety_pause.py:39`)
+   before any external write. No second pause mechanism is added.
+64. **Runtime workflow (R-07).** A separate change in
+   `article-pipeline-runtime`, made before the code, adds three steps
+   after the existing commit step and leaves every existing step
+   unchanged: commit `packages/`; deliver the channels; commit
+   `delivery/` and the channel Registry records. Each new step runs
+   under `!cancelled()`, requires the dependency install step to have
+   succeeded, and does not depend on the conclusion of the publish
+   step. The delivery step also requires a per-channel switch, off by
+   default, and a `hashFiles` test on `cross_post/deliver.py`, so the
+   step does nothing while the code is absent or every channel is off.
+   The existing commit step's condition, read with `gh api` on
+   2026-12-17, is `!cancelled() && steps.publish.conclusion != 'skipped'`;
+   the executor reads it again. The semantics of `hashFiles` and of step
+   conditions, and whether the job has a concurrency group, are not
+   verified: the executor checks them in the GitHub Actions
+   documentation, and adds a concurrency group in the same change if
+   the job has none.
+65. **Delivery states (R-08).** One state file per channel and material
+   under `delivery/`. A POST that times out, loses its response, or
+   breaks off after sending writes `unknown` and is not repeated in the
+   same run. A definite rejection (4xx) is recorded as a failure of the
+   channel, not as `unknown`.
+66. **DEV duplicate guard (R-09).** No design decision. The adapter lives
+   in `cross_post/deliver.py`.
+67. **Channel independence (R-10).** Each adapter runs in its own error
+   boundary. The run report separates 401 and 403 from 422.
+68. **Channel Registry records (R-11).** Each confirmed channel writes a
+   record with its own `content_id`: `devto-YYYY-MM-DD`,
+   `github-md-YYYY-MM-DD`, `github-pages-YYYY-MM-DD`. The writer and the
+   `linkedin-YYYY-MM-DD` guard stay unchanged. `claim_id`, `gate_policy`,
+   `gate_version` and `gate_evaluated_at` come from the package,
+   `gate_status` is `pass`, and `url` and `published_at` come from the
+   channel's confirmed response. `PublicationRecord.platform`
+   (`publication_registry/contract.py:37`) gains `devto`, `github_md` and
+   `github_pages`. This is a contract change under C-11: an ADR records
+   it, and it is not implemented before the Owner accepts it.
+69. **Public projection (R-12).** `cross_post/projection.py` copies the
+   whitelisted fields and nothing else. The secret scanner reuses
+   `habr_draft/secret_scan.py` as a library (U-05).
+70. **Text equality (R-13).** No design decision.
+71. **DEV disclosure (R-14).** No design decision.
+72. **DEV daily limit (R-15).** No design decision.
+73. **Switches and removal (R-16).** A runbook documents the removal
+   procedure. No removal tool is built.
+74. **Archive dry run (R-17).** `cross_post/archive.py --dry-run` rebuilds
+   one package from the `registry-data` history, with no model call and
+   no external write.
+75. **Public URLs (R-18).** A GitHub Pages record is `confirmed` only when
+   a GET of the page returns 200 and the body contains the material's
+   `content_id` from the Cite as block. A 200 alone does not confirm.
+76. **Not a Collector source (R-19).** No design decision.
+77. **Experiment kit (R-20).** Templates and the result record live in
+   the private runtime store (U-06). Each session record holds three
+   separate fields in addition to the fields of R-20:
+   `discovered_unaided` (the task gave no title, author or URL; a
+   session that was given the URL counts as delivery or extraction only,
+   never as discovery), `claim_understood` (claim, evidence and limits
+   match the package, mismatches counted) and `used_with_source` (the
+   answer used the knowledge and named the material as its source).
+78. **One renderer (R-21).** No design decision.
+
 ## UI/UX Specification
 
 No traditional UI. The Telegram bot (M5) is the only owner-facing
@@ -708,6 +825,9 @@ project's existing convention (`evidence_package/output/`,
 | `weekly/output/` | M6 | immutable per-run snapshot; `verdict_status` per publication; `PatternCandidate[]` |
 | `change_proposals/output/` | M7 | `target_prompt_version`, per-channel `prompt_version`, proposed diff, `status` (`pending`/`applied`/`STALE`/`rejected`) |
 | Habr draft run output (directory name and component fixed at plan time; location set by an environment variable, requirement 50) | M9 | per attempt: one immutable draft file; per run: one run outcome record — topic and selection basis, per-attempt check results, enrichment status, terminal outcome, report text |
+| `packages/` (Registry store, private `registry-data`) | M10 | `content_id`, `claim_id`, `gate_policy`, `gate_version`, `gate_evaluated_at`, `agent_ready`, agent fields, post |
+| `delivery/` (private `registry-data`) | M10 | per channel and material: state (`ready`, `unknown`, `confirmed`), external `id`, URL |
+| `publication_registry/output/` channel records | M10 | `devto-YYYY-MM-DD`, `github-md-YYYY-MM-DD`, `github-pages-YYYY-MM-DD`; `platform` `devto`, `github_md`, `github_pages` |
 
 ## Security Considerations
 
@@ -732,6 +852,16 @@ project's existing convention (`evidence_package/output/`,
   allow-list of public repositories (requirement 54), so private
   repository content is not an input; the owner's calibration reference
   text is never persisted (requirement 55).
+- The DEV.to API key and the deploy key of the public repository live
+  only in the private runtime's secrets. The public repository holds no
+  secret, no private repository name and no reasoning text (C-03). The
+  deploy key has write access to that one repository and nothing else
+  (C-08).
+- The secret scanner finds credential patterns only. Other private data
+  is excluded by building the projection from a whitelist (R-12).
+- A real model call, a real DEV.to post, the creation of the public
+  repository and enabling a channel need the Owner's separate word
+  (C-04).
 
 ## Test Plan
 
@@ -760,6 +890,16 @@ not after:
   `INTERNAL_DRAFT_READY_FOR_OWNER_REVIEW` is reachable only when L1,
   (a), (b) and Q all passed and its report carries the non-approval
   statement of requirement 49.
+- Per universal rule WR-6, tests come first for the delivery state machine,
+  whose whole job is a judgment under specific conditions (requirements 65,
+  66 and 75): a failed POST ends `unknown` and is not repeated; DEV is not
+  POSTed when the listing walk is incomplete; a Pages response of 200 with
+  another `content_id` is not `confirmed`; the package exists when
+  `publish_post` raises; delivery runs after `SKIPPED_ALREADY_PUBLISHED`,
+  `FAILED` and a token stop; `call_model` is called once per new material.
+  A test carries the requirement id in its name, for example
+  `test_R_01_package_saved_before_publish`. Everything else follows this
+  project's convention: real-data validation once each part is built.
 
 Everything else follows this project's existing convention: real-data
 validation once each milestone's mechanism is implemented (matching
@@ -830,6 +970,108 @@ end-to-end.
   done-when: the saved report of a real run carries a terminal outcome from requirement 48; any `BLOCKED` run has all attempt files preserved; the report states it is not publication approval. Production acceptance is not declared validated until the Q threshold (and each unset (a) value) is calibrated by the owner
   status: code and unit tests written 2026-10-15 (`habr_draft/`; model and GitHub calls mocked in tests); no real run, no paid call, workflow not added to the runtime repository. Requirements 42-57. Real run blocked on the preconditions listed in ADR-0069 and the open items below
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+### Sprint 1: M10 runtime workflow and schema contract
+- [ ] Runtime workflow steps for packages, delivery and delivery state, every channel off (risk: high)
+  verify: read the workflow in `article-pipeline-runtime` with `gh api`; the new steps skip while `cross_post/deliver.py` is absent
+  done-when: requirement 64 holds on the runtime's default branch and the existing steps are unchanged; the Owner permitted the push of the runtime change
+  status: not started
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+- [ ] `PublicationRecord.platform` extension and its ADR (risk: high)
+  verify: `python3 -m pytest publication_registry -q`, including a record per new platform value
+  done-when: the Owner accepted the exact schema change; the ADR is Accepted; existing records still validate
+  status: not started; blocked on the Owner's acceptance under C-11
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+### Sprint 2: M10 package, Author fields, projection and renderer
+- [ ] Package written before `publish_post`, and the Author agent fields (risk: high)
+  verify: tests R_01 to R_05, offline, with `call_model` simulated
+  done-when: requirements 58 to 62 are MET by the reviewer from tool records
+  status: not started
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+- [ ] Public projection, one renderer and the secret scan (risk: high)
+  verify: tests R_12, R_13, R_21
+  done-when: requirements 69, 70 and 78 are MET by the reviewer from tool records
+  status: not started
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+### Sprint 3: M10 delivery adapters
+- [ ] Adapters for DEV.to, GitHub Markdown and GitHub Pages, with simulated APIs (risk: high)
+  verify: tests R_06 to R_11, R_14, R_15, R_18
+  done-when: requirements 63, 65 to 68, 71, 72 and 75 are MET by the reviewer from tool records
+  status: not started
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+### Sprint 4: M10 archive dry run, experiment kit and runbook
+- [ ] Archive dry run, experiment templates and the runbook (risk: low)
+  verify: `python3 cross_post/archive.py --dry-run`; the Owner reads the templates and the runbook
+  done-when: requirements 73, 74, 76 and 77 are MET or PARTIALLY MET with the missing evidence named
+  status: not started
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+### Sprint 5: M10 Owner-gated acceptance
+- [ ] Public repository and deploy key, first real run, enabling the channels, the experiment (risk: high)
+  verify: the Owner sees the public URLs; a rerun creates no duplicate; the experiment ran on days 1, 3 and 7
+  done-when: the technical result of section 9 of the goal file is PASS and the experiment results are recorded
+  status: not started; every step needs the Owner's separate word
+  drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
+
+## Acceptance
+
+Rows exist for requirements 58 to 78 (M10). Rows for requirements 1 to 57 are added when those milestones are planned as sprints. Check commands marked "tests" run
+`python3 -m pytest cross_post linkedin_publisher publication_registry author -q -k ID`
+where `ID` is the requirement id of the goal file with `-` written as
+`_`, for example `R_01`. A requirement that no command checks names its
+source.
+
+| Requirement | Check command | Expected result |
+|---|---|---|
+| 58 (R-01) | tests R_01; read the workflow step order | package file exists when `publish_post` raises; packages commit before delivery |
+| 59 (R-02) | tests R_02 | package holds the listed fields, none a placeholder |
+| 60 (R-03) | tests R_03 | `call_model` called once per new material; real generation by the Owner's word |
+| 61 (R-04) | tests R_04 | each invalid agent field is rejected, a valid set passes |
+| 62 (R-05) | tests R_05 | LinkedIn publishes; package has `agent_ready: false`; no new-channel delivery |
+| 63 (R-06) | tests R_06 | `SAFETY_PAUSE` open: zero external calls |
+| 64 (R-07) | tests R_07; read the runtime workflow with `gh api` | new steps run after a failed or skipped publish step; existing steps unchanged |
+| 65 (R-08) | tests R_08 | `unknown` is not success; no second POST in a run |
+| 66 (R-09) | tests R_09 with a simulated API | no POST on an incomplete listing walk; a found article becomes `confirmed` |
+| 67 (R-10) | tests R_10 | one adapter failing leaves the others delivered; 401, 403 and 422 counted apart |
+| 68 (R-11) | tests R_11; `python3 -m pytest publication_registry -q` | channel records valid; the `linkedin-YYYY-MM-DD` record unchanged; the Owner accepted the schema change |
+| 69 (R-12) | tests R_12 | forbidden fields never appear; a planted credential pattern stops all writes of the material |
+| 70 (R-13) | tests R_13 | text equals the post outside the differences R-13 lists; the DEV `canonical_url` points to the GitHub Pages page |
+| 71 (R-14) | tests R_14; the Owner sees the real article | `ai_disclosure_level` is `fully_autonomous`; disclosure line present |
+| 72 (R-15) | tests R_15 | second DEV publication in a day refused; new before archive |
+| 73 (R-16) | tests R_16; the Owner reads the runbook | switch off stops a channel; removal procedure documented |
+| 74 (R-17) | `python3 cross_post/archive.py --dry-run` | one package rebuilt; zero model calls; zero external writes |
+| 75 (R-18) | tests R_18; the Owner opens the URLs | 200 with the expected `content_id`; URLs open without sign-in |
+| 76 (R-19) | read of the Collector source configuration, whose file the executor names in the plan | the repository `engineering-knowledge` is absent; the Owner confirms |
+| 77 (R-20) | session records on days 1, 3 and 7; the Owner | three fields recorded per session; control session before the first publication |
+| 78 (R-21) | tests R_21 | one function produces every representation; no second renderer |
+
+## Owner Decisions
+
+- Goal G106 and the mission of this task, 2026-12-18
+  (`CURRENT_MISSION.md`).
+- The plan, revision 2 (its header cites goal version 0.1.1; version
+  0.1.2 changes only section 2 and OPEN-01), approved by the Owner in the
+  project thread on 2026-12-18; the repository holds no record of the
+  approval. It fixes the package before
+  `publish_post` (requirement 58), the channel `content_id` names and
+  the `platform` proposal (68), the runtime steps and per-channel
+  switches (64), Pages confirmation by `content_id` (75), and the three
+  experiment fields (77).
+- The Owner's acceptance of the exact schema change under C-11 (68) is
+  open.
+- A push, a real run, a real publication, the creation of the public
+  repository and its deploy key, and enabling each channel need the
+  Owner's separate word (goal file C-04, C-05).
+- Agent proposals not in the approved plan, for the Owner's review:
+  moving `pick_representative_claim_id` before `publish_post`, the
+  atomic package write and the error on a package with different
+  content (58), the package fields `claim_id`, `gate_policy`,
+  `gate_version` and `gate_evaluated_at` (59), the safety pause call
+  (63), the `id` of the dependency install step in the workflow, and the
+  concurrency group check (64).
 
 ## Open Questions / Decisions Needed
 
@@ -902,3 +1144,22 @@ M9 (Habr Draft Automation) — opened 2026-10-15:
   `~/.claude/skills/`; a `SKILL.md` for it now exists under
   `~/.claude/skills/synced/`. A separate documentation task reconciles
   them.
+
+M10 (Agent Discoverability) — opened 2026-12-18:
+
+- **Author model and budget (U-01).** Not verified. The Owner's word is
+  needed before the first real generation (goal file C-04).
+- **Third-party license text (U-07).** Whether verbatim text of sources
+  with a third-party license enters a post is not verified; it is
+  settled before the first publication.
+- **GitHub Pages build trigger (U-04).** Whether a push by deploy key
+  triggers a Pages build is an assumption, checked by requirement 75.
+- **DEV.to limits.** Rate limits and create idempotency are not in the
+  published schema. Requirement 66 does not depend on them.
+- **Where the experiment results live (U-06).** The executor chooses a
+  place in the existing runtime store.
+- **Goal file R-07 wording.** R-07 says that the existing commit step
+  does not depend on the publish outcome. Its condition reads
+  `steps.publish.conclusion != 'skipped'`, so it does not run when an
+  earlier failed step skips the publish step. Requirement 64 adds new
+  steps that do not depend on the publish conclusion.
