@@ -1,0 +1,79 @@
+import json
+
+import pytest
+
+from cross_post import projection as proj
+from cross_post.testsupport import FACT_RESPONSE, make_config, make_package
+
+
+def _projection():
+    return proj.build_projection(make_package(), make_config())
+
+
+def test_R_12_projection_has_exactly_the_whitelisted_fields():
+    projection = _projection()
+    assert tuple(projection) == proj.WHITELIST
+    assert projection["title"] == FACT_RESPONSE["title"]
+    assert projection["canonical_url"] == (
+        "https://example.github.io/knowledge/materials/linkedin-2026-12-18.html"
+    )
+    assert projection["canonical_url"] in projection["cite_as"]
+    assert projection["license"] == "CC BY 4.0"
+
+
+def test_R_12_internal_fields_never_enter_the_projection():
+    package = make_package()
+    package["commit_text"] = "SECRET-COMMIT-TEXT"
+    package["file_names"] = ["private-repo/notes.md"]
+    text = json.dumps(_projection())
+    for internal in ("reasoning", "supporting_facts", "selected_cluster", "SECRET-COMMIT-TEXT",
+                     "private-repo", "claim_id", "gate_policy"):
+        assert internal not in text
+    projection = proj.build_projection(package, make_config())
+    assert tuple(projection) == proj.WHITELIST
+
+
+def test_R_12_a_package_that_is_not_agent_ready_is_not_projected():
+    with pytest.raises(proj.ProjectionError):
+        proj.build_projection(make_package(summary=None, failure="title_too_long"), make_config())
+
+
+def test_R_12_evidence_outside_the_rule_is_refused():
+    with pytest.raises(proj.ProjectionError):
+        proj.build_projection(
+            make_package(evidence={"commits": ["https://example.com/x"], "numbers": []}), make_config()
+        )
+    with pytest.raises(proj.ProjectionError):
+        proj.build_projection(make_package(evidence={"commits": [], "numbers": ["77"]}), make_config())
+
+
+def test_R_12_public_config_has_no_empty_value():
+    with pytest.raises(proj.ProjectionError):
+        proj.PublicConfig(author=" ", license="CC BY 4.0", license_url="u", pages_base_url="b",
+                          ai_disclosure="d")
+
+
+def test_R_12_secret_scan_stops_on_a_hit_in_any_artifact_and_never_returns_the_secret():
+    secret = "gh" + "p_" + "C" * 36
+    artifacts = {"markdown": "clean text", "json": f'{{"post": "token {secret}"}}', "devto_body": "clean"}
+    with pytest.raises(proj.SecretFoundError) as caught:
+        proj.assert_no_secrets(artifacts)
+    assert caught.value.findings == [{"artifact": "json", "pattern_id": "github-token", "count": 1}]
+    assert secret not in str(caught.value) and secret not in json.dumps(caught.value.findings)
+
+
+def test_R_12_secret_scan_passes_clean_artifacts():
+    proj.assert_no_secrets({"markdown": "ordinary text", "json": "{}", "devto_body": "ok"})
+
+
+def test_R_12_a_local_filesystem_path_in_the_post_is_a_hit():
+    local_path = "/Us" + "ers/someone/Dev/private/notes.md"  # split so the pre-push scan stays clean
+    with pytest.raises(proj.SecretFoundError):
+        proj.assert_no_secrets({"markdown": f"see {local_path}"})
+
+
+def test_R_12_a_scan_that_cannot_run_is_an_error_not_a_pass(tmp_path):
+    from habr_draft import secret_scan
+
+    with pytest.raises(secret_scan.SecretScanError):
+        secret_scan.load_patterns(tmp_path / "missing.toml")

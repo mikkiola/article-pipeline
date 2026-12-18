@@ -1,0 +1,197 @@
+"""Internal package of one daily material (SPEC.md requirements 58 and 59, R-01/R-02).
+
+The package is the full private data set of a material. It is written to the
+Registry store before `publish_post` runs, so it exists even when the
+LinkedIn publication fails. Public representations derive from it through
+`cross_post/projection.py`; nothing here is public.
+
+Layout: `<registry store>/packages/<content_id>.json`, where the registry
+store is `REGISTRY_OUTPUT_DIR` (the same directory the Registry writer
+uses) or `publication_registry/output`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+PACKAGE_DIR_NAME = "packages"
+SCHEMA_VERSION = 1
+GITHUB_OWNER = "mikkiola"
+
+# Compared with the Registry writer's rule: a retry regenerates these two
+# timestamps for the same event, so they do not count as different content.
+_COMPARISON_EXCLUDED_FIELDS = ("date_published", "gate_evaluated_at")
+
+_PLACEHOLDERS = {"", "tbd", "todo", "n/a", "na", "none", "null", "unknown", "placeholder"}
+
+_COMMON_FIELDS = (
+    "schema_version", "content_id", "mode", "date_event", "date_published",
+    "origin", "agent_ready", "agent_summary", "agent_failure_reason", "post",
+    "evidence", "claim_id", "gate_policy", "gate_version", "gate_evaluated_at",
+)
+_FACT_FIELDS = ("selected_cluster", "supporting_facts", "reasoning")
+_IDEA_FALLBACK_FIELDS = ("fact_or_product", "emergent_property", "evidence_to_collect")
+
+
+class PackageError(RuntimeError):
+    """The package cannot be built from the inputs (a missing or placeholder field)."""
+
+
+class PackageConflictError(RuntimeError):
+    """A package for this content_id exists with different content. Never overwritten."""
+
+
+def package_dir() -> Path:
+    base = os.environ.get("REGISTRY_OUTPUT_DIR") or str(
+        Path(__file__).resolve().parent.parent / "publication_registry" / "output"
+    )
+    return Path(base) / PACKAGE_DIR_NAME
+
+
+def package_path(content_id: str, directory: Path | None = None) -> Path:
+    return (directory or package_dir()) / f"{content_id}.json"
+
+
+def _is_placeholder(value) -> bool:
+    return value is None or (isinstance(value, str) and value.strip().lower() in _PLACEHOLDERS)
+
+
+def build_evidence(
+    *,
+    post: str,
+    mode: str,
+    repo: str | None,
+    commit_shas: list[str],
+    allowed_numbers: set[str],
+    is_public,
+) -> dict:
+    """`evidence` of the package: links to commits of a public repository and
+    numbers that are both in the post and in the selected cluster's facts.
+    idea_fallback has no facts to cite, so its evidence is empty (C-06).
+    `is_public(repo) -> bool` is the live repository-visibility check."""
+    if mode != "fact" or not repo or not commit_shas or not is_public(repo):
+        links: list[str] = []
+    else:
+        links = [f"https://github.com/{GITHUB_OWNER}/{repo}/commit/{sha}" for sha in commit_shas]
+    numbers = (
+        sorted(set(re.findall(r"\d+(?:[.,]\d+)*", post)) & allowed_numbers)
+        if mode == "fact"
+        else []
+    )
+    return {"commits": links, "numbers": numbers}
+
+
+def build_package(
+    *,
+    content_id: str,
+    mode: str,
+    response: dict,
+    date_event: str,
+    date_published: str,
+    claim_id: str,
+    gate_policy: str,
+    gate_version: str,
+    gate_evaluated_at: datetime,
+    evidence: dict,
+    agent_summary: dict | None,
+    agent_failure_reason: str | None,
+) -> dict:
+    """Builds the package or raises PackageError. No field holds a placeholder."""
+    if mode not in ("fact", "idea_fallback"):
+        raise PackageError(f"unknown mode {mode!r}")
+    if (agent_summary is None) == (agent_failure_reason is None):
+        raise PackageError("exactly one of agent_summary and agent_failure_reason is set")
+    package = {
+        "schema_version": SCHEMA_VERSION,
+        "content_id": content_id,
+        "mode": mode,
+        "date_event": date_event,
+        "date_published": date_published,
+        "origin": "known",
+        "agent_ready": agent_summary is not None,
+        "agent_summary": agent_summary,
+        "agent_failure_reason": agent_failure_reason,
+        "post": response.get("post"),
+        "evidence": evidence,
+        "claim_id": claim_id,
+        "gate_policy": gate_policy,
+        "gate_version": gate_version,
+        "gate_evaluated_at": gate_evaluated_at.isoformat(),
+    }
+    mode_fields = _FACT_FIELDS if mode == "fact" else _IDEA_FALLBACK_FIELDS
+    for field in mode_fields:
+        package[field] = response.get(field)
+
+    optional = {"agent_summary", "agent_failure_reason"}
+    for field in (*_COMMON_FIELDS, *mode_fields):
+        if field in optional:
+            continue
+        if field not in package or _is_placeholder(package[field]):
+            raise PackageError(f"package field {field!r} is missing or a placeholder")
+    if package["agent_ready"]:
+        for key, value in package["agent_summary"].items():
+            if _is_placeholder(value):
+                raise PackageError(f"agent_summary field {key!r} is a placeholder")
+    elif _is_placeholder(package["agent_failure_reason"]):
+        raise PackageError("agent_failure_reason is a placeholder")
+    return package
+
+
+def _serialize(package: dict) -> str:
+    return json.dumps(package, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+
+
+def _comparable(package: dict) -> dict:
+    return {k: v for k, v in package.items() if k not in _COMPARISON_EXCLUDED_FIELDS}
+
+
+def read_package(content_id: str, directory: Path | None = None) -> dict | None:
+    path = package_path(content_id, directory)
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise PackageConflictError(f"{path} exists but is not valid JSON; not overwritten") from error
+
+
+def write_package(package: dict, directory: Path | None = None) -> Path:
+    """Atomic, never-overwriting write. A temporary file in the same
+    directory is hard-linked to the target name, so a concurrent writer
+    cannot be overwritten. An existing package with the same content (apart
+    from the two retry timestamps) is a success; different content raises
+    PackageConflictError."""
+    target = package_path(package["content_id"], directory)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    def _reconcile() -> Path:
+        existing = read_package(package["content_id"], directory)
+        if _comparable(existing) == _comparable(package):
+            return target
+        raise PackageConflictError(
+            f"{target} already exists with different content; not overwritten"
+        )
+
+    if target.exists():
+        return _reconcile()
+    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=".package-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(_serialize(package))
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(tmp_name, target)
+        except FileExistsError:
+            return _reconcile()
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
+    return target

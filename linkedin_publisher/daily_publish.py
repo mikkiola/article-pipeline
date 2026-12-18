@@ -72,6 +72,9 @@ from linkedin_verdict_reader import build_daily_brief_from_authoring_contexts  #
 import daily_linkedin_author  # noqa: E402
 import identity_state  # noqa: E402
 
+sys.path.insert(0, str(_REPO_ROOT))
+from cross_post import package as cross_post_package  # noqa: E402
+
 
 def _load_isolated(module_name: str, file_path: Path):
     """Loads `file_path` as `module_name`, replacing (not merging with)
@@ -292,6 +295,69 @@ def classify_gate_block(units: list, pre_filter_results: list[dict]) -> RunResul
     )
 
 
+def _check_agent_fields(
+    response: dict, brief: dict, post_text: str, content_id: str
+) -> tuple[dict | None, str | None]:
+    """Returns (agent_summary, None) or (None, reason). Never raises: an
+    agent-field failure must not stop the LinkedIn publication."""
+    try:
+        summary = daily_linkedin_author.validate_agent_fields(
+            response, brief.get("mode"), brief, post=post_text, content_id=content_id
+        )
+        return summary, None
+    except daily_linkedin_author.AgentFieldError as error:
+        return None, error.reason
+    except Exception as error:  # noqa: BLE001 — recorded as the reason, by type only
+        return None, f"agent_fields_check_error:{type(error).__name__}"
+
+
+def _build_package(
+    content_id: str,
+    response: dict,
+    brief: dict,
+    date_event: str,
+    now: datetime,
+    claim_id: str,
+    agent_summary: dict | None,
+    agent_failure_reason: str | None,
+    post_text: str,
+) -> dict:
+    mode = brief.get("mode")
+    repo = response.get("selected_cluster") if mode == "fact" else None
+    shas: list[str] = []
+    allowed: set[str] = set()
+    if mode == "fact" and repo:
+        for entry in brief.get("per_repo", []):
+            if entry.get("name") == repo:
+                shas = [e["sha"] for e in entry.get("commit_evidence", []) if e.get("sha")]
+        try:
+            allowed = daily_linkedin_author.allowed_agent_numbers(response, mode, brief)
+        except daily_linkedin_author.AgentFieldError:
+            allowed = set()
+    evidence = cross_post_package.build_evidence(
+        post=post_text,
+        mode=mode,
+        repo=repo,
+        commit_shas=shas,
+        allowed_numbers=allowed,
+        is_public=daily_linkedin_author._check_repo_visibility,
+    )
+    return cross_post_package.build_package(
+        content_id=content_id,
+        mode=mode,
+        response=response,
+        date_event=date_event,
+        date_published=now.strftime("%Y-%m-%d"),
+        claim_id=claim_id,
+        gate_policy="bootstrap",
+        gate_version=GATE_VERSION,
+        gate_evaluated_at=now,
+        evidence=evidence,
+        agent_summary=agent_summary,
+        agent_failure_reason=agent_failure_reason,
+    )
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -447,6 +513,44 @@ def run() -> RunResult:
 
     post_text = response["post"]
 
+    # SPEC.md requirements 58-62 (M10): the internal package is saved before
+    # publish_post, so it exists when the LinkedIn publication fails. The
+    # agent fields are checked separately from the post (requirement 61);
+    # their failure, like a failed package write, never stops the LinkedIn
+    # publication (requirements 58 and 62).
+    persistence_failures: list[dict] = []
+    registry_path = None
+    claim_id = None
+    claim_id_error: Exception | None = None
+    try:
+        claim_id = pick_representative_claim_id([ctx.claim_id for ctx in contexts])
+    except Exception as error:  # noqa: BLE001 — surfaces below, after publish, as before
+        claim_id_error = error
+
+    agent_summary, agent_failure_reason = _check_agent_fields(
+        response, daily_brief_shaped, post_text, content_id
+    )
+    package_path = None
+    try:
+        if claim_id_error is not None:
+            raise claim_id_error
+        package = _build_package(
+            content_id, response, daily_brief_shaped, daily_brief["date"], now, claim_id,
+            agent_summary, agent_failure_reason, post_text,
+        )
+        package_path = str(
+            cross_post_package.write_package(package, Path(registry_writer.OUTPUT_DIR) / "packages")
+        )
+        print(f"Package: {package_path}")
+    except Exception as error:  # noqa: BLE001 — reported, never retried, never stops LinkedIn
+        persistence_failures.append({"stage": "package", "error": f"{type(error).__name__}: {error}"})
+    agent_report = {
+        "agent_ready": agent_summary is not None,
+        "agent_not_ready_materials": 0 if agent_summary is not None else 1,
+        "agent_not_ready_reason": agent_failure_reason,
+        "package": package_path,
+    }
+
     post_url = linkedin_client.publish_post(post_text)
     print(f"Published: {post_url}")
 
@@ -454,8 +558,6 @@ def run() -> RunResult:
     # separate events: each persistence step is attempted on its own, a
     # failure of one never skips the other, and nothing here retries or
     # publishes again. A failure is reported as FAILED with the URL kept.
-    persistence_failures: list[dict] = []
-    registry_path = None
 
     # Persist the real published text so it's available as "the author's
     # real recent published posts" input on a future run (ADR-0059
@@ -471,8 +573,9 @@ def run() -> RunResult:
         )
 
     try:
-        included_claim_id = pick_representative_claim_id([ctx.claim_id for ctx in contexts])
-        record = build_pass_record(content_id, post_url, included_claim_id, now)
+        if claim_id_error is not None:
+            raise claim_id_error
+        record = build_pass_record(content_id, post_url, claim_id, now)
         registry_path = registry_writer.write_record(record)
         print(f"Registry record: {registry_path}")
     except Exception as error:  # noqa: BLE001 — reported, never retried
@@ -489,11 +592,17 @@ def run() -> RunResult:
                 "persistence": "failed",
                 "persistence_failures": persistence_failures,
                 "content_id": content_id,
+                **agent_report,
             },
         )
     return RunResult(
         Outcome.PUBLISHED,
-        {"publication": "confirmed", "url": post_url, "registry_record": registry_path},
+        {
+            "publication": "confirmed",
+            "url": post_url,
+            "registry_record": registry_path,
+            **agent_report,
+        },
     )
 
 

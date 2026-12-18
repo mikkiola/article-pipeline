@@ -994,12 +994,12 @@ end-to-end.
 - [ ] Package written before `publish_post`, and the Author agent fields (risk: high)
   verify: tests R_01 to R_05, offline, with `call_model` simulated
   done-when: requirements 58 to 62 are MET by the reviewer from tool records
-  status: not started
+  status: written, not yet MET: `cross_post/package.py`, `author/daily_linkedin_author.py` (`validate_agent_fields`, prompt blocks) and `linkedin_publisher/daily_publish.py` changed, with tests R_01 to R_05. The package path is `packages/linkedin-YYYY-MM-DD.json` in the Registry store; a missing agent field leaves `agent_ready: false` and the run report carries `agent_not_ready_materials` and the reason code. The pinned hash of the idea_fallback prompt in `author/test_daily_linkedin_author.py` changed because that prompt now asks for the five agent fields. A `code-reviewer` pass returned no BLOCKER or HIGH finding; the external review has not run
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 - [ ] Public projection, one renderer and the secret scan (risk: high)
   verify: tests R_12, R_13, R_21
   done-when: requirements 69, 70 and 78 are MET by the reviewer from tool records
-  status: not started
+  status: written, not yet MET: `cross_post/projection.py` (whitelist projection, secret gate over `habr_draft/secret_scan.py`) and `cross_post/render.py` (one renderer: Markdown, JSON, DEV body), with tests R_12, R_13, R_21. `PublicConfig` (author, license, license URL, Pages base URL, AI disclosure) has no default and is supplied by the delivery step (Sprint 3); the Pages path of a material is `materials/linkedin-YYYY-MM-DD.html`. No Owner value for the public author name or the Pages base URL exists yet. The external review has not run
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 3: M10 delivery adapters
@@ -1026,9 +1026,9 @@ end-to-end.
 ## Acceptance
 
 Rows exist for requirements 58 to 78 (M10). Rows for requirements 1 to 57 are added when those milestones are planned as sprints. Check commands marked "tests" run
-`python3 -m pytest cross_post linkedin_publisher publication_registry author -q -k ID`
+`python3 -m pytest author cross_post linkedin_publisher publication_registry -q -k ID`
 where `ID` is the requirement id of the goal file with `-` written as
-`_`, for example `R_01`. A requirement that no command checks names its
+`_`, for example `R_01`. `author` comes first: `python3 -m pytest linkedin_publisher publication_registry author -q` ends with a collection error on b8afb59, because two modules share the bare name `contract`. A requirement that no command checks names its
 source.
 
 | Requirement | Check command | Expected result |

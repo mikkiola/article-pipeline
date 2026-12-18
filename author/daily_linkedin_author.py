@@ -56,6 +56,46 @@ class AuthorLLMError(RuntimeError):
 # into the prompt text.
 IDEA_FALLBACK_PRODUCTS = ["Collector", "Author", "article-pipeline (as a whole)"]
 
+# M10 (SPEC.md requirements 60 and 61): the same one model call also returns
+# five agent fields. They are asked for in the prompt and checked by
+# validate_agent_fields(), never by validate_structured_response(), so a
+# failed agent field cannot stop the LinkedIn publication.
+AGENT_FIELD_KEYS = ("title", "question", "claim", "claim_status", "limits")
+CLAIM_STATUSES = ("observed_fact", "interpretation", "hypothesis")
+AGENT_TITLE_MAX_CHARS = 90
+
+AGENT_FIELDS_EVIDENCE_NOTE = (
+    "The same check applies to the agent fields \"title\", \"question\", "
+    "\"claim\" and \"limits\" described below."
+)
+
+
+def _agent_fields_keys_block(mode: str) -> str:
+    status_rule = (
+        '"hypothesis" always (this post is an idea, not an observation)'
+        if mode == "idea_fallback"
+        else 'exactly one of "observed_fact", "interpretation", "hypothesis"'
+    )
+    number_rule = (
+        "No number in any agent field (this mode has no facts to cite)."
+        if mode == "idea_fallback"
+        else "A number in any agent field must appear in the selected "
+        "cluster's facts or be a direct count of items in them."
+    )
+    return f"""\
+- "title": a plain statement of what the post is about, at most
+  {AGENT_TITLE_MAX_CHARS} characters, no ADR number, no greeting, no third-person
+  reference to the author (string).
+- "question": the one open question the post raises (string).
+- "claim": the one claim the post makes, in one sentence, first person
+  (string).
+- "claim_status": {status_rule} (string).
+- "limits": what the evidence does not show (string).
+{number_rule} These five agent fields are published for readers and
+agents; they never replace "post". On an automation-only day they are
+empty strings."""
+
+
 STYLE_CONSTRAINTS = """\
 Style constraints, apply these strictly:
 - No motivational language, no startup clichés ("game changer",
@@ -493,7 +533,7 @@ public repository link only if the L2 block below lists it for the
 selected repository. Do not name ADR numbers as evidence.
 
 FINAL EVIDENCE CHECK — before returning your response, inspect every
-factual or causal statement in the finished post. For each one, verify
+factual or causal statement in the finished post. {AGENT_FIELDS_EVIDENCE_NOTE} For each one, verify
 it is directly supported by the selected cluster's facts. Do not state
 as fact: absence of a capability or mechanism unless the facts
 explicitly establish that absence; what "nobody", "the team", "the
@@ -556,7 +596,8 @@ The JSON object must have exactly these keys:
   "relevant_problem" — holding the text you produced for each step
   above. For the owner's own review; not published verbatim. On an
   automation-only day, "fact" holds the one-sentence automation-only
-  finding and the other four fields are empty strings."""
+  finding and the other four fields are empty strings.
+{_agent_fields_keys_block("fact")}"""
 
 
 # NOTE: this fallback builder still uses the Narrative Bridge structure
@@ -614,9 +655,10 @@ The JSON object must have exactly these keys:
 - "emergent_property": the reimagined idea you generated (string).
 - "evidence_to_collect": what real-world evidence would confirm or
   disconfirm actual demand for this reimagined idea (string).
+{_agent_fields_keys_block("idea_fallback")}
 
-The last two fields are for the owner's own Evidence review, not for
-publication — they will not be posted."""
+"emergent_property" and "evidence_to_collect" are for the owner's own
+Evidence review, not for publication — they will not be posted."""
 
 
 # ADR-0059 (2026-09-29) replaces the facts-only structure's fact_or_product
@@ -874,6 +916,102 @@ def validate_structured_response(response: dict, mode: str, daily_brief: dict | 
                 "(to know which clusters and fact IDs were offered); none was passed."
             )
         verify_cited_facts(response, daily_brief)
+
+
+class AgentFieldError(ValueError):
+    """The agent fields failed validate_agent_fields(). `reason` is a short
+    code naming the failed rule; it never carries model text (SPEC.md
+    requirement 62 reports it without the raw response)."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+_FIRST_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def allowed_agent_numbers(response: dict, mode: str, daily_brief: dict | None) -> set[str]:
+    """Fact mode: numbers in the selected cluster's facts, plus the count of
+    those facts. idea_fallback: none (no facts are offered to cite)."""
+    if mode != "fact":
+        return set()
+    if daily_brief is None:
+        raise AgentFieldError("daily_brief_missing")
+    clusters = {c["repo"]: c for c in build_clusters(daily_brief)}
+    cluster = clusters.get(response.get("selected_cluster"))
+    if cluster is None:
+        raise AgentFieldError("selected_cluster_unknown")
+    allowed = {str(len(cluster["facts"]))}
+    for fact in cluster["facts"]:
+        allowed.update(_NUMBER_RE.findall(fact["text"]))
+    return allowed
+
+
+def _title_problem(title: str, allowed_numbers: set[str]) -> str | None:
+    if not title.strip():
+        return "title_empty"
+    if len(title) > AGENT_TITLE_MAX_CHARS:
+        return "title_too_long"
+    if _ADR_NUMBER_RE.search(title):
+        return "title_names_adr"
+    if _GREETING_RE.search(title):
+        return "title_has_greeting"
+    if _THIRD_PERSON_SELF_REFERENCE_RE.search(title):
+        return "title_third_person"
+    if set(_NUMBER_RE.findall(title)) - allowed_numbers:
+        return "title_number_not_in_facts"
+    return None
+
+
+def validate_agent_fields(
+    response: dict,
+    mode: str,
+    daily_brief: dict | None,
+    *,
+    post: str,
+    content_id: str,
+) -> dict:
+    """SPEC.md requirement 61 (R-04). Separate from
+    validate_structured_response, which is not changed. Returns the
+    validated agent summary (the five fields, `title` resolved) or raises
+    AgentFieldError with a reason code.
+
+    Rules: every field is a non-empty string; `claim_status` is one of
+    CLAIM_STATUSES and is "hypothesis" in idea_fallback mode; a number in
+    any field appears in the selected cluster's facts (or is their count).
+    A title that fails its own checks (length, ADR number, greeting,
+    third person, numbers) is replaced by the post's first sentence if that
+    passes the same checks, else by the content_id.
+
+    WHAT THIS PROVES: the listed rules. WHAT IT DOES NOT PROVE: that the
+    claim or limits are semantically true of the facts."""
+    for key in AGENT_FIELD_KEYS:
+        value = response.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise AgentFieldError(f"{key}_missing_or_not_a_string")
+    status = response["claim_status"]
+    if status not in CLAIM_STATUSES:
+        raise AgentFieldError("claim_status_not_allowed")
+    if mode == "idea_fallback" and status != "hypothesis":
+        raise AgentFieldError("claim_status_must_be_hypothesis_in_idea_fallback")
+    allowed = allowed_agent_numbers(response, mode, daily_brief)
+    for key in ("question", "claim", "limits"):
+        if set(_NUMBER_RE.findall(response[key])) - allowed:
+            raise AgentFieldError(f"{key}_number_not_in_facts")
+
+    title = response["title"]
+    if _title_problem(title, allowed) is not None:
+        first_sentence = _FIRST_SENTENCE_RE.split(post.strip(), maxsplit=1)[0].strip()
+        title = first_sentence if _title_problem(first_sentence, allowed) is None else content_id
+    return {
+        "title": title,
+        "question": response["question"],
+        "claim": response["claim"],
+        "claim_status": status,
+        "limits": response["limits"],
+    }
 
 
 def _strip_markdown_fence(text: str) -> str:

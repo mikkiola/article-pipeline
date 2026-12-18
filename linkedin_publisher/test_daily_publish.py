@@ -121,6 +121,37 @@ def test_build_pass_record_shape():
 _CONTENT_ID = "linkedin-2026-09-24"
 _POST_URL = "https://www.linkedin.com/feed/update/urn:li:share:1/"
 
+# A complete fact-mode brief and model response, so the M10 package (SPEC.md
+# requirements 58-62) can be built from the shared fixture's run.
+_FIXTURE_BRIEF = {
+    "mode": "fact",
+    "date": "2026-09-24",
+    "per_repo": [
+        {
+            "name": "r",
+            "commit_count": 1,
+            "files_touched": ["a.py"],
+            "commit_messages": ["fix a"],
+            "commit_evidence": [],
+        }
+    ],
+}
+_FIXTURE_RESPONSE = {
+    "post": "post text",
+    "selected_cluster": "r",
+    "supporting_facts": ["r:fact_01"],
+    "reasoning": {
+        "fact": "f", "tension": "t", "design_insight": "d",
+        "personal_position": "p", "relevant_problem": "r",
+    },
+    "automation_only_day": False,
+    "title": "I fixed a",
+    "question": "Does the fix hold?",
+    "claim": "I fixed a.",
+    "claim_status": "observed_fact",
+    "limits": "One commit only.",
+}
+
 
 def _pass_record():
     now = datetime(2026, 9, 24, 7, 0, 0, tzinfo=timezone.utc)
@@ -168,7 +199,7 @@ def _setup_main(monkeypatch, tmp_path):
     )
     mocks = {
         "publish_post": mock.Mock(return_value=_POST_URL),
-        "call_model": mock.Mock(return_value={"post": "post text"}),
+        "call_model": mock.Mock(return_value=dict(_FIXTURE_RESPONSE)),
         "write_outputs": mock.Mock(return_value="verdict.json"),
     }
     monkeypatch.setattr(daily_publish, "check_safety_pause_state", lambda: daily_publish.SafetyPauseState.CLOSED)
@@ -194,7 +225,7 @@ def _setup_main(monkeypatch, tmp_path):
     monkeypatch.setattr(
         daily_publish,
         "build_daily_brief_from_authoring_contexts",
-        lambda contexts, date: {"mode": "fact"},
+        lambda contexts, date: dict(_FIXTURE_BRIEF),
     )
     monkeypatch.setattr(
         daily_publish.daily_linkedin_author,
@@ -580,7 +611,11 @@ def _invalid_unit(unit_id="u2", repo="archi-kg", detail="daily_brief schema_vers
 
 def _registry_is_empty(tmp_path):
     registry_dir = tmp_path / "registry"
-    return not registry_dir.exists() or list(registry_dir.iterdir()) == []
+    # The M10 internal package lives under registry/packages/ (SPEC.md
+    # requirement 58); this helper is about Registry records only.
+    return not registry_dir.exists() or [
+        p for p in registry_dir.iterdir() if p.name != "packages"
+    ] == []
 
 
 def test_published_outcome_exit_0_and_pass_record(monkeypatch, tmp_path, capsys):
@@ -957,7 +992,10 @@ def test_outcome_file_is_written_when_env_set_and_not_in_registry_dir(monkeypatc
     payload = json.loads(outcome_file.read_text(encoding="utf-8"))
     assert payload["outcome"] == "PUBLISHED"
     assert "retention_note" not in payload
-    assert [p.name for p in (tmp_path / "registry").iterdir()] == [f"{_CONTENT_ID}.json"]
+    assert sorted(p.name for p in (tmp_path / "registry").iterdir()) == [
+        f"{_CONTENT_ID}.json",
+        "packages",
+    ]
 
 
 def test_no_outcome_file_when_env_unset(monkeypatch, tmp_path):
@@ -1011,3 +1049,128 @@ def test_unparseable_registry_record_through_main_is_failed_exit_1_and_does_not_
     assert "OUTCOME=FAILED exit_code=1" in capsys.readouterr().out
     mocks["publish_post"].assert_not_called()
     mocks["call_model"].assert_not_called()
+
+
+# --- M10: package before publish, agent fields (SPEC.md requirements 58-62) --
+
+
+def _package_file(tmp_path):
+    return tmp_path / "registry" / "packages" / f"{_CONTENT_ID}.json"
+
+
+def test_R_01_package_saved_before_publish(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    seen = {}
+
+    def publish(post_text):
+        seen["package_existed_at_publish"] = _package_file(tmp_path).exists()
+        seen["registry_record_existed_at_publish"] = (
+            tmp_path / "registry" / f"{_CONTENT_ID}.json"
+        ).exists()
+        return _POST_URL
+
+    mocks["publish_post"].side_effect = publish
+    assert daily_publish.main() == 0
+    assert seen == {"package_existed_at_publish": True, "registry_record_existed_at_publish": False}
+
+
+def test_R_01_package_exists_when_publish_post_raises(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = RuntimeError("linkedin down")
+
+    assert daily_publish.main() == 1
+
+    package = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert package["content_id"] == _CONTENT_ID
+    assert package["claim_id"] == "u1"
+    assert _registry_is_empty(tmp_path)
+
+
+def test_R_01_failed_package_write_does_not_stop_the_linkedin_publication(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        daily_publish.cross_post_package, "write_package", mock.Mock(side_effect=OSError("disk full"))
+    )
+
+    code = daily_publish.main()
+
+    mocks["publish_post"].assert_called_once_with("post text")
+    out = capsys.readouterr().out
+    assert code == 1 and "OUTCOME=FAILED" in out
+    assert "'stage': 'package'" in out and _POST_URL in out
+    # The Registry record is still written: the failure of one persistence step never skips the other.
+    assert (tmp_path / "registry" / f"{_CONTENT_ID}.json").exists()
+
+
+def test_R_01_a_conflicting_package_is_never_overwritten(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    path = _package_file(tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"content_id": _CONTENT_ID, "post": "older"}), encoding="utf-8")
+
+    code = daily_publish.main()
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {"content_id": _CONTENT_ID, "post": "older"}
+    mocks["publish_post"].assert_called_once_with("post text")
+    assert code == 1 and "PackageConflictError" in capsys.readouterr().out
+
+
+def test_R_02_package_of_a_published_material_holds_the_run_values(monkeypatch, tmp_path):
+    _setup_main(monkeypatch, tmp_path)
+    daily_publish.main()
+
+    package = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert package["mode"] == "fact" and package["origin"] == "known"
+    assert package["date_event"] == "2026-09-24"
+    assert package["selected_cluster"] == "r" and package["supporting_facts"] == ["r:fact_01"]
+    assert package["gate_policy"] == "bootstrap" and package["gate_version"] == daily_publish.GATE_VERSION
+    record = json.loads((tmp_path / "registry" / f"{_CONTENT_ID}.json").read_text(encoding="utf-8"))
+    assert package["claim_id"] == record["claim_id"]
+    assert package["agent_ready"] is True
+
+
+def test_R_03_call_model_is_called_once_per_new_material(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    daily_publish.main()
+    mocks["call_model"].assert_called_once()
+    # A rerun on the same day finds the pass record and makes no second call.
+    daily_publish.main()
+    mocks["call_model"].assert_called_once()
+
+
+def test_R_05_agent_field_failure_does_not_stop_linkedin_and_is_counted(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    bad = dict(_FIXTURE_RESPONSE, claim_status="certain")
+    mocks["call_model"].return_value = bad
+
+    code = daily_publish.main()
+
+    mocks["publish_post"].assert_called_once_with("post text")
+    out = capsys.readouterr().out
+    assert code == 0 and "OUTCOME=PUBLISHED" in out
+    assert "agent_not_ready_materials: 1" in out
+    assert "agent_not_ready_reason: claim_status_not_allowed" in out
+    package = json.loads(_package_file(tmp_path).read_text(encoding="utf-8"))
+    assert package["agent_summary"] is None and package["agent_ready"] is False
+    assert package["agent_failure_reason"] == "claim_status_not_allowed"
+    assert (tmp_path / "registry" / f"{_CONTENT_ID}.json").exists()
+
+
+def test_R_05_a_crash_inside_the_agent_check_does_not_stop_linkedin(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        daily_publish.daily_linkedin_author, "validate_agent_fields", mock.Mock(side_effect=KeyError("x"))
+    )
+
+    code = daily_publish.main()
+
+    mocks["publish_post"].assert_called_once_with("post text")
+    out = capsys.readouterr().out
+    assert code == 0 and "agent_not_ready_reason: agent_fields_check_error:KeyError" in out
+
+
+def test_R_05_a_ready_material_reports_zero_not_ready(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path)
+    daily_publish.main()
+    out = capsys.readouterr().out
+    assert "agent_ready: True" in out and "agent_not_ready_materials: 0" in out
