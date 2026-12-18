@@ -14,7 +14,7 @@ Owner defined the active task as the whole SPEC on 2026-12-18, so `SPEC.md`
 holds one task. Milestone M10 is new: it delivers each daily material to
 DEV.to, GitHub Markdown, and GitHub Pages, and runs the discoverability
 experiment. Its requirements are in
-[docs/goals/article-pipeline-goal-agent-discoverability-v0.1.2.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.2.md).
+[docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md).
 
 ## CURRENT STEP
 The Owner reviews the M10 addition to `SPEC.md`. You MUST NOT write code

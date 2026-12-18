@@ -24,7 +24,7 @@ implemented as one pipeline, so this file still describes one task. M10
 delivers each daily material once, from one stored package, to DEV.to,
 GitHub Markdown and GitHub Pages for third-party AI agents (registry
 goal G106). Its requirement source is
-`docs/goals/article-pipeline-goal-agent-discoverability-v0.1.2.md`
+`docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md`
 (the goal file), which owns every M10 obligation.
 
 **Glossary (resolves a real naming collision found in this repo's `/spec`
@@ -1050,10 +1050,10 @@ source.
 
 ## Owner Decisions
 
-- Goal G106 and the mission of this task, 2026-12-18
-  (`CURRENT_MISSION.md`).
+- Goal G106 applies to milestone M10 only; the rest of this SPEC keeps
+  the goal G057 (Owner, 2026-12-18, `CURRENT_MISSION.md`).
 - The plan, revision 2 (its header cites goal version 0.1.1; version
-  0.1.2 changes only section 2 and OPEN-01), approved by the Owner in the
+  versions 0.1.2 and 0.1.3 change only section 2 and OPEN-01), approved by the Owner in the
   project thread on 2026-12-18; the repository holds no record of the
   approval. It fixes the package before
   `publish_post` (requirement 58), the channel `content_id` names and
