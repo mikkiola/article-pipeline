@@ -86,3 +86,4 @@ same convention as ToolTempest's `MANIFEST.txt` consumer obligation.
 | [ADR-0076](0076-remove-the-syncs-trailer-rule-from-the-constitution.md) | Remove the Syncs Trailer Rule from the Constitution | Accepted | null | null |
 | [ADR-0077](0077-pre-push-secret-scan-covers-the-commits-a-push-publishes.md) | The pre-push secret scan covers the commits a push publishes | Accepted | null | null |
 | [ADR-0078](0078-license-the-repository-under-apache-2.0.md) | The repository is licensed under Apache-2.0 | Accepted | null | null |
+| [ADR-0079](0079-publication-record-platform-gains-the-m10-channels.md) | PublicationRecord.platform gains the three M10 channels | Accepted | null | null |

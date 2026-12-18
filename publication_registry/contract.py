@@ -34,7 +34,9 @@ class PublicationRecord(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     content_id: str
-    platform: Literal["linkedin", "habr"]
+    platform: Literal[
+        "linkedin", "habr", "devto", "github_md", "github_pages"
+    ]
     url: str
     published_at: datetime
     claim_id: str

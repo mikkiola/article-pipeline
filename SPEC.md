@@ -980,7 +980,7 @@ end-to-end.
 - [ ] `PublicationRecord.platform` extension and its ADR (risk: high)
   verify: `python3 -m pytest publication_registry -q`, including a record per new platform value
   done-when: the Owner accepted the exact schema change; the ADR is Accepted; existing records still validate
-  status: not started; blocked on the Owner's acceptance under C-11
+  status: Owner accepted the exact change on 2026-12-18 (devto, github_md, github_pages); ADR-0079 Accepted; `publication_registry/contract.py` and a test per value written; not yet reviewed
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 2: M10 package, Author fields, projection and renderer

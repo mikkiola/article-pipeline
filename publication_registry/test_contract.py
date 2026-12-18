@@ -85,6 +85,29 @@ def test_block_record_with_reason_constructs():
     assert record.block_reason == "No eligible claim survived pre-filter."
 
 
+@pytest.mark.parametrize(
+    ("platform", "content_id", "url"),
+    [
+        ("devto", "devto-2026-12-18", "https://dev.to/example/post"),
+        (
+            "github_md",
+            "github-md-2026-12-18",
+            "https://github.com/example/engineering-knowledge/blob/main/p.md",
+        ),
+        (
+            "github_pages",
+            "github-pages-2026-12-18",
+            "https://example.github.io/engineering-knowledge/p/",
+        ),
+    ],
+)
+def test_M10_channel_platform_values_construct(platform, content_id, url):
+    record = PublicationRecord(
+        **{**BASE_KWARGS, "platform": platform, "content_id": content_id, "url": url}
+    )
+    assert record.platform == platform
+
+
 def test_invalid_platform_literal_rejected():
     with pytest.raises(ValidationError):
         PublicationRecord(**{**BASE_KWARGS, "platform": "twitter"})
