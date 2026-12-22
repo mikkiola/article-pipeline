@@ -7,39 +7,79 @@
 # log/history journal, not architectural description) -- not checked
 # here, by design, not by omission.
 #
-# Extracted from an inline scripts/hooks/pre-push check (Metadata/ID
-# Layer /spec interview, 2026-08-22), which had two bugs this rewrite
-# fixes: its pattern (`00[0-9][0-9]`, a bare backtick-wrapped number)
-# never matched this project's actual "ADR-NNNN" citation style, and
-# its target list wrongly included docs/BACKLOG.md before BACKLOG.md's
-# exemption was decided.
+# Input: Git's pre-push standard input, one line per ref update:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# For each update that publishes a commit, the script reads the three
+# files from the tree of the pushed tip of that update (`git grep` on the
+# commit), never from the working copy, so an unpublished draft cannot block
+# a push and a citation in the pushed tip always does.
+# A deletion (local sha of all zeros) publishes no commit and is skipped.
+# When the input holds no publishing ref update (zero bytes, or only
+# deletions) there is nothing to check: the script reports N/A and exits 0.
 #
-# Checks the destination file's current state directly, not how a
-# citation got there (manual edit, migration from BACKLOG.md, an
-# external contributor) -- same "protect the invariant, not the
-# writing process" design as scripts/check-doc-pairing.sh's own
-# doc-pairing check.
+# Exit status: 0 no citation (or N/A), 1 citation found, 2 a failure to
+# check (unreadable, malformed or ref-less non-empty input, unknown commit,
+# git grep error). A failure never passes.
+#
+# Checks the destination file's state directly, not how a citation got
+# there (manual edit, migration from BACKLOG.md) -- same "protect the
+# invariant, not the writing process" design as scripts/check-doc-pairing.sh's own doc-pairing check.
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$REPO_ROOT"
 
-target_docs="docs/ARCHITECTURE.md docs/ROADMAP.md docs/CONSTITUTION.md"
+target_docs=(docs/ARCHITECTURE.md docs/ROADMAP.md docs/CONSTITUTION.md)
+
+if ! input="$(cat && printf x)"; then
+  echo "FAIL: cannot read the pre-push input."
+  exit 2
+fi
+input="${input%x}"
 
 found=0
-for doc in $target_docs; do
-  [ -f "$doc" ] || continue
-  if grep -n 'ADR-[0-9]\+' "$doc"; then
-    found=1
+checked=0
+deleted=0
+while read -r local_ref local_sha remote_ref remote_sha extra || [ -n "${local_ref:-}" ]; do
+  [ -n "${local_ref:-}${local_sha:-}" ] || continue
+  if [ -z "${local_sha:-}" ] || [ -z "${remote_sha:-}" ] || [ -n "${extra:-}" ] \
+     || [[ ! "$local_sha" =~ ^[0-9a-fA-F]+$ ]]; then
+    echo "FAIL: malformed pre-push input line for '${local_ref}'; expected '<local ref> <local sha> <remote ref> <remote sha>'."
+    exit 2
   fi
-done
+  case "$local_sha" in
+    *[!0]*) ;;                          # not all zeros: a commit is published
+    *) deleted=$((deleted + 1)); continue ;;  # all zeros (any hash length): a deletion
+  esac
+  checked=$((checked + 1))
+  if ! git rev-parse --verify --quiet "${local_sha}^{commit}" >/dev/null; then
+    echo "FAIL: cannot check ${local_ref}: '${local_sha}' is not a commit in this repository."
+    exit 2
+  fi
+  rc=0
+  git grep -n -E 'ADR-[0-9]+' "$local_sha" -- "${target_docs[@]}" || rc=$?
+  case "$rc" in
+    0) found=1; echo "(above: ${local_ref} at ${local_sha})" ;;
+    1) ;;
+    *) echo "FAIL: git grep failed (status ${rc}) for ${local_ref} at ${local_sha}."; exit 2 ;;
+  esac
+done <<< "$input"
+
+if [ "$checked" -eq 0 ]; then
+  if [ -n "$input" ] && [ "$deleted" -eq 0 ]; then
+    echo "FAIL: non-empty pre-push input holds no ref update."
+    exit 2
+  fi
+  echo "N/A: no published commit to check for ADR-number citations."
+  exit 0
+fi
 
 if [ "$found" -eq 1 ]; then
-  echo "FAIL: found ADR-number citation(s) above in a top-level doc."
+  echo "FAIL: found ADR-number citation(s) above in a top-level doc of the tip of an updated ref."
   echo "docs/ARCHITECTURE.md, docs/ROADMAP.md, and docs/CONSTITUTION.md describe decisions in prose, never by ADR number -- see docs/CONSTITUTION.md's \"ADR discipline\" section."
   echo "(docs/BACKLOG.md is exempt -- it's a task log, not an architectural description.)"
   exit 1
 fi
 
-echo "OK: no ADR-number citations found in ARCHITECTURE.md/ROADMAP.md/CONSTITUTION.md."
+echo "OK: no ADR-number citations in ARCHITECTURE.md/ROADMAP.md/CONSTITUTION.md in the tip of each updated ref."
 exit 0

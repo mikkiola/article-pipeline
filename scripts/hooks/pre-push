@@ -32,8 +32,14 @@ fi
 
 fail=0
 
-if ! bash scripts/check-adr-citation.sh; then
-  fail=1
+# ADR citation check: reads the top-level docs from the tip of each pushed ref
+# (not the working copy), so it receives the push input. No ref updates: skipped.
+if [ -n "$push_stdin" ]; then
+  if ! printf '%s\n' "$push_stdin" | bash scripts/check-adr-citation.sh; then
+    fail=1
+  fi
+else
+  echo "[pre-push] ADR citation check: N/A -- no ref updates to validate."
 fi
 
 echo "[pre-push] Running gitleaks on the commits this push publishes..."

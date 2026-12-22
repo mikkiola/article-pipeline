@@ -7,7 +7,7 @@
 # three target files, and passes clean.
 #
 # Same mutation-testing discipline and scratch-repo style as
-# scripts/test-adr-citation-check.sh -- confirms the check actually
+# scripts/test_adr_citation_check.py -- confirms the check actually
 # blocks a real synthetic violation, not just that the script exists
 # and runs.
 set -euo pipefail
