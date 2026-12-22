@@ -1,7 +1,9 @@
-"""Offline tests of the ADR citation check and its place in the pre-push hook.
+"""Offline tests of the place of the ADR citation check in the pre-push hook.
 
-Each test builds a disposable Git repository. The tests never push, never call
-the network and never touch the real working copy.
+The check script and its own tests come from ToolTempest (ToolTempest ADR-0026);
+these tests cover the call of the script in this repository's hook. Each test
+builds a disposable Git repository, never pushes and never calls the network.
+The script is installed per checkout, so run ./bootstrap.sh first.
 """
 
 import os
@@ -18,7 +20,7 @@ CLEAN = 'The decision is described in prose.\n'
 CITING = 'The decision is described in ADR-0007.\n'
 
 
-class AdrCitationTests(unittest.TestCase):
+class PrePushAdrCheckTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix='ap-adr-check-')
         self.addCleanup(tmp.cleanup)
@@ -58,76 +60,8 @@ class AdrCitationTests(unittest.TestCase):
         self.git('commit', '--quiet', '-m', message)
         return self.git('rev-parse', 'HEAD')
 
-    def run_check(self, stdin_text):
-        return subprocess.run(['bash', 'scripts/check-adr-citation.sh'], cwd=self.root,
-                              env=self.env, input=stdin_text, text=True, capture_output=True)
-
     def update(self, sha, remote_sha=ZERO):
         return 'refs/heads/main %s refs/heads/main %s\n' % (sha, remote_sha)
-
-    def test_dirty_draft_does_not_block_clean_commit(self):
-        self.write_doc('ROADMAP.md', CLEAN)
-        sha = self.commit()
-        self.write_doc('ROADMAP.md', CITING)  # uncommitted draft
-        done = self.run_check(self.update(sha))
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
-    def test_citation_in_published_commit_blocks(self):
-        for name in ('ARCHITECTURE.md', 'ROADMAP.md', 'CONSTITUTION.md'):
-            with self.subTest(name=name):
-                self.write_doc(name, CITING)
-                sha = self.commit(name)
-                done = self.run_check(self.update(sha))
-                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-                self.assertIn('ADR-0007', done.stdout)
-                self.write_doc(name, CLEAN)
-                self.commit('clean ' + name)
-
-    def test_citation_removed_in_working_copy_still_blocks(self):
-        self.write_doc('ROADMAP.md', CITING)
-        sha = self.commit()
-        self.write_doc('ROADMAP.md', CLEAN)  # uncommitted fix is not published
-        done = self.run_check(self.update(sha))
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-
-    def test_backlog_is_exempt(self):
-        self.write_doc('BACKLOG.md', CITING)
-        sha = self.commit()
-        self.assertEqual(self.run_check(self.update(sha)).returncode, 0)
-
-    def test_no_ref_updates_is_not_applicable(self):
-        self.write_doc('ROADMAP.md', CITING)
-        self.commit()
-        for text in ('', self.update(ZERO, 'a' * 40)):
-            with self.subTest(text=text):
-                done = self.run_check(text)
-                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertIn('N/A', done.stdout)
-
-    def test_malformed_input_fails_closed(self):
-        for text in (' \n', 'refs/heads/main\n', 'a b c\n', 'refs/heads/main zz refs/heads/main %s\n' % ZERO):
-            with self.subTest(text=text):
-                done = self.run_check(text)
-                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-
-    def test_deletion_next_to_published_commit_still_checks_it(self):
-        self.write_doc('ROADMAP.md', CITING)
-        sha = self.commit()
-        text = 'refs/heads/gone %s refs/heads/gone %s\n' % (ZERO, 'a' * 40) + self.update(sha)
-        self.assertEqual(self.run_check(text).returncode, 1)
-
-    def test_unreadable_input_fails_closed(self):
-        directory = os.open(str(self.root), os.O_RDONLY)  # reading it fails
-        self.addCleanup(os.close, directory)
-        done = subprocess.run(['bash', 'scripts/check-adr-citation.sh'], cwd=self.root,
-                              env=self.env, stdin=directory, text=True, capture_output=True)
-        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-        self.assertIn('cannot read', done.stdout)
-        self.assertNotIn('N/A', done.stdout)
-
-    def test_unknown_commit_fails_closed(self):
-        done = self.run_check(self.update('b' * 40))
-        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
 
     def run_hook(self, **kwargs):
         env = dict(self.env, PATH=str(self.bin) + os.pathsep + self.env['PATH'])
