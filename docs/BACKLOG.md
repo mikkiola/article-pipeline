@@ -3568,6 +3568,11 @@ The script's pattern `ADR-[0-9]\+` matches only the literal `ADR-NNNN` token, no
 - [ ] Deferred — the script was deliberately not modified in Handoff 2; revisit when the
       checker is next touched (extend the pattern to the path form, then mutation-test it).
 
+Update 2026-12-22: the script is installed from the ToolTempest pin and is no longer tracked in
+this repository (`.gitignore` lists it). The pattern of the delivered script is the same, so the
+fix belongs in `scripts/check-adr-citation.sh` of ToolTempest, and an edit of the installed copy
+here is overwritten by the next materialize.
+
 **Source.** Owner task, 2026-10-09; counts from `grep` on `docs/ARCHITECTURE.md` at `6e33a71`.
 No external AI contributed.
 
