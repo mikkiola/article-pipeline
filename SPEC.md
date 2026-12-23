@@ -92,8 +92,9 @@ grep — none exist here today):
   (`GITHUB_APP_TOKEN`, ADR-0056 point 6; stage 2 receives a narrower
   token from the same GitHub App, requirement 54), the Anthropic Messages
   API call Author already uses (with a separate key
-  `ANTHROPIC_API_KEY_HABR_DRAFT`, model `claude-sonnet-5-5`, owner
-  decision 2026-10-15), the existing one-way Telegram send, and Linkup
+  `ANTHROPIC_API_KEY_HABR_DRAFT`, model `claude-sonnet-5-6`, owner
+  decision 2026-10-15; the model changed from `claude-sonnet-5-5` on the
+  Owner's decision of 2026-12-23), the existing one-way Telegram send, and Linkup
   through `evidence_package/` as an optional retrieval mechanism only
   (not performed in the MVP). Whether the GitHub App installation
   reaches the unattended runtime with read access to the three

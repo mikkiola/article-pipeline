@@ -30,7 +30,7 @@ GOOD_BODY = (
 def make_config(**overrides) -> HabrConfig:
     base = dict(
         paid_calls_enabled=True,
-        model="claude-sonnet-5-5",
+        model="claude-sonnet-5-6",
         api_key_env="ANTHROPIC_API_KEY_HABR_DRAFT",
         q_threshold=70.0,
         a_rules=ARules(max_paragraph_chars=2000, max_code_block_lines=20,

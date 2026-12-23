@@ -49,7 +49,7 @@ def test_production_pass_writes_attempt_and_record_with_provenance(tmp_path):
     assert {c["name"] for c in saved["rounds"][0]["checks"]} == {
         "l1_fact_verification", "habr_rules", "project_requirements", "q_infostyle"}
     # model, key variable and per-purpose limits come from config
-    assert {c["model"] for c in caller.calls} == {"claude-sonnet-5-5"}
+    assert {c["model"] for c in caller.calls} == {"claude-sonnet-5-6"}
     assert {c["api_key_env"] for c in caller.calls} == {"ANTHROPIC_API_KEY_HABR_DRAFT"}
 
 
