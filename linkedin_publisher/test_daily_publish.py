@@ -1104,17 +1104,23 @@ def test_R_01_failed_package_write_does_not_stop_the_linkedin_publication(monkey
     assert (tmp_path / "registry" / f"{_CONTENT_ID}.json").exists()
 
 
-def test_R_01_a_conflicting_package_is_never_overwritten(monkeypatch, tmp_path, capsys):
+def test_R_13_a_package_written_by_another_run_stops_before_linkedin(monkeypatch, tmp_path, capsys):
     mocks = _setup_main(monkeypatch, tmp_path)
     path = _package_file(tmp_path)
-    path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"content_id": _CONTENT_ID, "post": "older"}), encoding="utf-8")
+    other = json.dumps({"content_id": _CONTENT_ID, "post": "older"})
 
-    code = daily_publish.main()
+    def _another_run_saves_first(prompt):
+        path.parent.mkdir(parents=True)
+        path.write_text(other, encoding="utf-8")
+        return dict(_FIXTURE_RESPONSE)
 
-    assert json.loads(path.read_text(encoding="utf-8")) == {"content_id": _CONTENT_ID, "post": "older"}
-    mocks["publish_post"].assert_called_once_with("post text")
-    assert code == 1 and "PackageConflictError" in capsys.readouterr().out
+    mocks["call_model"].side_effect = _another_run_saves_first
+
+    assert daily_publish.main() == 1
+
+    assert path.read_text(encoding="utf-8") == other
+    mocks["publish_post"].assert_not_called()
+    assert "stored_package_conflict" in capsys.readouterr().out
 
 
 def test_R_02_package_of_a_published_material_holds_the_run_values(monkeypatch, tmp_path):
@@ -1200,21 +1206,6 @@ def test_R_13_retry_after_a_linkedin_failure_publishes_the_stored_text_without_a
     assert record["gate_status"] == "pass"
 
 
-def test_R_13_an_unreadable_stored_package_is_not_replaced_and_linkedin_still_publishes(
-    monkeypatch, tmp_path, capsys
-):
-    mocks = _setup_main(monkeypatch, tmp_path)
-    path = _package_file(tmp_path)
-    path.parent.mkdir(parents=True)
-    path.write_text("not json", encoding="utf-8")
-
-    assert daily_publish.main() == 1
-
-    assert path.read_text(encoding="utf-8") == "not json"
-    mocks["publish_post"].assert_called_once_with("post text")
-    assert "PackageConflictError" in capsys.readouterr().out
-
-
 def test_R_05_a_linkedin_failure_keeps_the_agent_and_package_diagnostics(monkeypatch, tmp_path, capsys):
     mocks = _setup_main(monkeypatch, tmp_path)
     mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, claim_status="certain")
@@ -1272,26 +1263,88 @@ def test_R_13_a_reused_package_names_its_own_claim_in_the_registry_record(monkey
     assert record["claim_id"] == "stored-claim"
 
 
-def test_R_13_an_unreadable_package_file_does_not_stop_linkedin(monkeypatch, tmp_path):
-    mocks = _setup_main(monkeypatch, tmp_path)
-    monkeypatch.setattr(
-        daily_publish.cross_post_package, "read_package", mock.Mock(side_effect=PermissionError("denied"))
-    )
-    daily_publish.main()
-    mocks["publish_post"].assert_called_once_with("post text")
-
-
-@pytest.mark.parametrize("content", ["[]", '"text"', "0", "null"])
-def test_R_13_a_stored_file_that_is_not_a_json_object_does_not_stop_linkedin(monkeypatch, tmp_path, content):
+@pytest.mark.parametrize("content", ["not json", "[]", '"text"', "0", "null", "{}"])
+def test_R_13_an_unusable_stored_package_stops_before_the_model_and_linkedin(
+    monkeypatch, tmp_path, capsys, content
+):
     mocks = _setup_main(monkeypatch, tmp_path)
     path = _package_file(tmp_path)
     path.parent.mkdir(parents=True)
     path.write_text(content, encoding="utf-8")
 
-    daily_publish.main()
+    assert daily_publish.main() == 1
 
-    mocks["publish_post"].assert_called_once_with("post text")
+    mocks["call_model"].assert_not_called()
+    mocks["publish_post"].assert_not_called()
     assert path.read_text(encoding="utf-8") == content
+    assert "stored_package_unusable" in capsys.readouterr().out
+
+
+def test_R_13_a_read_error_on_a_retry_never_publishes_a_second_text(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("down"), _POST_URL]
+    assert daily_publish.main() == 1
+    stored = _package_file(tmp_path).read_bytes()
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, post="another post")
+    real_read_text = daily_publish.cross_post_package.Path.read_text
+
+    def _denied(path, *args, **kwargs):
+        if path == _package_file(tmp_path):
+            raise PermissionError("denied")
+        return real_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(daily_publish.cross_post_package.Path, "read_text", _denied)
+
+    assert daily_publish.main() == 1
+
+    assert mocks["call_model"].call_count == 1
+    assert mocks["publish_post"].call_count == 1
+    monkeypatch.undo()
+    assert _package_file(tmp_path).read_bytes() == stored
+
+
+_PLANTED_TOKEN = "gh" + "p_" + "C" * 36
+
+
+@pytest.mark.parametrize("field", ["post", "claim", "limits", "question", "title"])
+def test_R_12_a_secret_stops_before_linkedin_and_is_not_saved(monkeypatch, tmp_path, capsys, field):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, **{field: f"I removed {_PLANTED_TOKEN}"})
+
+    assert daily_publish.main() == 1
+
+    mocks["publish_post"].assert_not_called()
+    assert not _package_file(tmp_path).exists()
+    output = capsys.readouterr()
+    assert "secret_scan_blocked" in output.out
+    assert _PLANTED_TOKEN not in output.out + output.err
+
+
+def test_R_12_a_secret_in_a_stored_package_is_not_published_on_retry(monkeypatch, tmp_path):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("down"), _POST_URL]
+    assert daily_publish.main() == 1
+    path = _package_file(tmp_path)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(dict(stored, post=_PLANTED_TOKEN)), encoding="utf-8")
+
+    assert daily_publish.main() == 1
+
+    assert mocks["publish_post"].call_count == 1
+
+
+def test_R_12_a_scan_that_cannot_run_stops_before_linkedin(monkeypatch, tmp_path, capsys):
+    from habr_draft import secret_scan
+
+    mocks = _setup_main(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        secret_scan, "load_patterns", mock.Mock(side_effect=secret_scan.SecretScanError("no rules"))
+    )
+
+    assert daily_publish.main() == 1
+
+    mocks["publish_post"].assert_not_called()
+    assert "secret_scan_unavailable" in capsys.readouterr().out
 
 
 def test_R_13_a_stored_package_of_another_mode_stops_before_linkedin_with_a_diagnostic(

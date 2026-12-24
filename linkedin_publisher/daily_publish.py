@@ -74,6 +74,7 @@ import identity_state  # noqa: E402
 
 sys.path.insert(0, str(_REPO_ROOT))
 from cross_post import package as cross_post_package  # noqa: E402
+from cross_post import projection as cross_post_projection  # noqa: E402
 
 
 def _load_isolated(module_name: str, file_path: Path):
@@ -300,18 +301,34 @@ def _package_dir() -> Path:
 
 
 def _read_stored_package(content_id: str) -> dict | None:
-    """The package an earlier run saved for `content_id`, or None when there
-    is none or it cannot be used (unreadable, or missing what the Author
-    response needs). An unusable package is left alone: write_package then
-    reports the conflict instead of replacing it."""
-    try:
-        stored = cross_post_package.read_package(content_id, _package_dir())
-        if not isinstance(stored, dict):
-            return None
+    """The package an earlier run saved for `content_id`, or None only when
+    there is none. A package that exists but cannot be read or used raises:
+    generating a new text would give LinkedIn another text than the package
+    holds (SPEC.md requirement 70)."""
+    stored = cross_post_package.read_package(content_id, _package_dir())
+    if stored is not None:
         cross_post_package.response_from_package(stored)
-        return stored
-    except Exception:  # noqa: BLE001 — any unusable package is "no usable package"; never stops LinkedIn
+    return stored
+
+
+def _secret_scan_stop(content_id: str, post_text: str, agent_summary: dict | None) -> RunResult | None:
+    """The result that stops the run before any external write, or None when
+    the texts of this material pass the secret scanner (SPEC.md requirement
+    69). A scan that cannot run stops the run too. The result never holds the
+    matched text."""
+    texts = {"post": post_text}
+    texts.update({key: str(value) for key, value in (agent_summary or {}).items()})
+    diagnostics = {"publication": "not attempted", "content_id": content_id}
+    try:
+        cross_post_projection.assert_no_secrets(texts)
+    except cross_post_projection.SecretFoundError as error:
+        diagnostics = {"error": "secret_scan_blocked", "findings": error.findings, **diagnostics}
+    except Exception as error:  # noqa: BLE001 — no verdict is not a pass
+        diagnostics = {"error": "secret_scan_unavailable", "detail": type(error).__name__, **diagnostics}
+    else:
         return None
+    print(f"{diagnostics['error']} for {content_id} — no publish attempted.")
+    return RunResult(Outcome.FAILED, diagnostics)
 
 
 def _check_agent_fields(
@@ -504,7 +521,19 @@ def run() -> RunResult:
     # (SPEC.md requirement 70). A retry reuses that text and makes no model
     # call; a new generation here would give LinkedIn a different text than
     # the stored package.
-    stored_package = _read_stored_package(content_id)
+    try:
+        stored_package = _read_stored_package(content_id)
+    except Exception as error:  # noqa: BLE001 — any unusable package stops before the model and LinkedIn
+        print(f"stored_package_unusable for {content_id} — no model call, no publish attempted.")
+        return RunResult(
+            Outcome.FAILED,
+            {
+                "error": "stored_package_unusable",
+                "detail": type(error).__name__,
+                "publication": "not attempted",
+                "content_id": content_id,
+            },
+        )
     if stored_package is not None and stored_package.get("mode") != daily_brief_shaped["mode"]:
         # The brief of this date changed its mode after the package was saved.
         # Neither text may reach LinkedIn: the channels would carry two texts.
@@ -591,6 +620,14 @@ def run() -> RunResult:
         agent_summary, agent_failure_reason = _check_agent_fields(
             response, daily_brief_shaped, post_text, content_id
         )
+
+    # Before the package is saved, so a found secret is not committed, and
+    # before publish_post, the first external write of the material.
+    stop = _secret_scan_stop(content_id, post_text, agent_summary)
+    if stop is not None:
+        return stop
+
+    if stored_package is None:
         try:
             if claim_id_error is not None:
                 raise claim_id_error
@@ -600,6 +637,18 @@ def run() -> RunResult:
             )
             package_path = str(cross_post_package.write_package(package, _package_dir()))
             print(f"Package: {package_path}")
+        except cross_post_package.PackageConflictError as error:
+            # Another run saved a different text for this material.
+            print(f"stored_package_conflict for {content_id} — no publish attempted.")
+            return RunResult(
+                Outcome.FAILED,
+                {
+                    "error": "stored_package_conflict",
+                    "detail": str(error),
+                    "publication": "not attempted",
+                    "content_id": content_id,
+                },
+            )
         except Exception as error:  # noqa: BLE001 — reported, never retried, never stops LinkedIn
             persistence_failures.append(
                 {"stage": "package", "error": f"{type(error).__name__}: {error}"}

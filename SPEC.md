@@ -712,9 +712,10 @@ nothing to the goal file.
    link of it to the final name, which fails when the name exists, then
    removal of the temporary file). An existing
    package of the same `content_id` with different content is an error,
-   never an overwrite, as `write_record` does for a Registry record. A
-   failed write is recorded as a persistence failure and does not stop
-   the LinkedIn publication.
+   never an overwrite, as `write_record` does for a Registry record, and
+   it stops the run before `publish_post`. Any other failed write is
+   recorded as a persistence failure and does not stop the LinkedIn
+   publication.
 59. **Package fields (R-02).** The package also carries `claim_id`,
    `gate_policy`, `gate_version` and `gate_evaluated_at`, captured in
    the run that created the material, because the channel Registry
@@ -777,8 +778,12 @@ nothing to the goal file.
    whitelisted fields and nothing else, and refuses a package whose text
    fields hold a private repository name, a verbatim commit text or a file
    name of the source material. The secret scanner reuses
-   `habr_draft/secret_scan.py` as a library (U-05).
-70. **Text equality (R-13).** No design decision.
+   `habr_draft/secret_scan.py` as a library (U-05). Before
+   `publish_post`, `linkedin_publisher/daily_publish.py` scans the post
+   and the agent fields with it. A hit, or a scan that cannot run, stops
+   the run: no package is written and nothing is published.
+70. **Text equality (R-13).** A stored package that exists and cannot be
+   read or used stops the run before the model call and `publish_post`.
 71. **DEV disclosure (R-14).** No design decision.
 72. **DEV daily limit (R-15).** No design decision.
 73. **Switches and removal (R-16).** A runbook documents the removal
@@ -998,12 +1003,12 @@ end-to-end.
 - [ ] Package written before `publish_post`, and the Author agent fields (risk: high)
   verify: tests R_01 to R_05, offline, with `call_model` simulated
   done-when: requirements 58 to 62 are MET by the reviewer from tool records
-  status: written, not yet MET: `cross_post/package.py`, `author/daily_linkedin_author.py` (`validate_agent_fields`, prompt blocks) and `linkedin_publisher/daily_publish.py` changed, with tests R_01 to R_05. The package path is `packages/linkedin-YYYY-MM-DD.json` in the Registry store; a missing agent field leaves `agent_ready: false` and the run report carries `agent_not_ready_materials` and the reason code. The pinned hash of the idea_fallback prompt in `author/test_daily_linkedin_author.py` changed because that prompt now asks for the five agent fields. A retry after a failed LinkedIn publication reuses the stored package text and makes no model call. The first external review pass found two HIGH defects and they are fixed; the second pass has not run
+  status: written, not yet MET: `cross_post/package.py`, `author/daily_linkedin_author.py` (`validate_agent_fields`, prompt blocks) and `linkedin_publisher/daily_publish.py` changed, with tests R_01 to R_05. The package path is `packages/linkedin-YYYY-MM-DD.json` in the Registry store; a missing agent field leaves `agent_ready: false` and the run report carries `agent_not_ready_materials` and the reason code. The pinned hash of the idea_fallback prompt in `author/test_daily_linkedin_author.py` changed because that prompt now asks for the five agent fields. A retry after a failed LinkedIn publication reuses the stored package text and makes no model call. Two external review passes ran and each returned two HIGH defects; the four are fixed, and the fixes of the second pass had an internal review only (Owner, 2026-12-24). A stored package that exists and cannot be used, or that another run saved with other content, stops the run before LinkedIn (tests R_13 in `linkedin_publisher/test_daily_publish.py`). Open MEDIUM findings: `docs/BACKLOG.md` [B-091]
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 - [ ] Public projection, one renderer and the secret scan (risk: high)
   verify: tests R_12, R_13, R_21
   done-when: requirements 69, 70 and 78 are MET by the reviewer from tool records
-  status: written, not yet MET: `cross_post/projection.py` (whitelist projection, secret gate over `habr_draft/secret_scan.py`) and `cross_post/render.py` (one renderer: Markdown, JSON, DEV body), with tests R_12, R_13, R_21. `PublicConfig` (author, license, license URL, Pages base URL, AI disclosure) has no default and is supplied by the delivery step (Sprint 3); the Pages path of a material is `materials/linkedin-YYYY-MM-DD.html`. No Owner value for the public author name or the Pages base URL exists yet. The projection refuses a package whose text fields hold a private repository name, a verbatim commit text of 12 or more characters, or a file name of 6 or more characters (shorter strings occur in ordinary prose). A post that holds a `## Claim` line or starts with `---` is refused by the renderer, so such a material is not delivered. `check_public_values` and `build_projection` have no production caller until Sprint 3, and the LinkedIn post is not covered by that check. The length limits and a repository name of any length (a short name refuses any text that holds it as a word) are accepted limits. A stored package whose mode differs from the brief of its date stops the run before LinkedIn with the diagnostic `stored_package_mode_mismatch`. The second external review pass has not run
+  status: written, not yet MET: `cross_post/projection.py` (whitelist projection, secret gate over `habr_draft/secret_scan.py`) and `cross_post/render.py` (one renderer: Markdown, JSON, DEV body), with tests R_12, R_13, R_21. `PublicConfig` (author, license, license URL, Pages base URL, AI disclosure) has no default and is supplied by the delivery step (Sprint 3); the Pages path of a material is `materials/linkedin-YYYY-MM-DD.html`. No Owner value for the public author name or the Pages base URL exists yet. The projection refuses a package whose text fields hold a private repository name, a verbatim commit text of 12 or more characters, or a file name of 6 or more characters (shorter strings occur in ordinary prose). A post that holds a `## Claim` line or starts with `---` is refused by the renderer, so such a material is not delivered. `check_public_values` and `build_projection` have no production caller until Sprint 3, and the LinkedIn post is not covered by that check. The secret scan does run on the post and the agent fields before LinkedIn (tests R_12 in `linkedin_publisher/test_daily_publish.py`). The length limits and a repository name of any length (a short name refuses any text that holds it as a word) are accepted limits. A stored package whose mode differs from the brief of its date stops the run before LinkedIn with the diagnostic `stored_package_mode_mismatch`. The external review passes of this item ran (see the item above)
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 3: M10 delivery adapters

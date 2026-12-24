@@ -206,13 +206,19 @@ def _comparable(package: dict) -> dict:
 
 
 def read_package(content_id: str, directory: Path | None = None) -> dict | None:
+    """The stored package, or None only when there is no such file. A file
+    that cannot be read or is not a JSON object raises: an existing package
+    is never taken for an absent one."""
     path = package_path(content_id, directory)
-    if not path.exists():
-        return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
+        package = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise PackageConflictError(f"{path} exists but is not valid JSON; not overwritten") from error
+    if not isinstance(package, dict):
+        raise PackageConflictError(f"{path} exists but is not a JSON object; not overwritten")
+    return package
 
 
 def write_package(package: dict, directory: Path | None = None) -> Path:
@@ -225,8 +231,11 @@ def write_package(package: dict, directory: Path | None = None) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
 
     def _reconcile() -> Path:
-        existing = read_package(package["content_id"], directory)
-        if _comparable(existing) == _comparable(package):
+        try:
+            existing = read_package(package["content_id"], directory)
+        except OSError as error:
+            raise PackageConflictError(f"{target} exists and cannot be read; not overwritten") from error
+        if existing is not None and _comparable(existing) == _comparable(package):
             return target
         raise PackageConflictError(
             f"{target} already exists with different content; not overwritten"
