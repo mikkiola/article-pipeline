@@ -99,8 +99,10 @@ def test_fact_mode_builds_fact_prompt_and_parses_wellformed_response():
     )  # must not raise
     mock_client.messages.create.assert_called_once()
     assert mock_client.messages.create.call_args.kwargs["model"] == author_llm.MODEL
-    assert mock_client.messages.create.call_args.kwargs["max_tokens"] == 4096
-    assert mock_client.messages.create.call_args.kwargs["thinking"] == {"type": "disabled"}
+    assert mock_client.messages.create.call_args.kwargs["max_tokens"] == 16000
+    request = mock_client.messages.create.call_args.kwargs
+    assert "thinking" not in request
+    assert request["output_config"] == {"effort": "low"}
 
 
 def test_idea_fallback_mode_builds_idea_prompt_and_parses_wellformed_response():
@@ -1332,15 +1334,10 @@ def test_call_model_raises_clear_error_when_no_text_block_present():
             assert "thinking" in str(e), f"error should name the block type(s) actually found, got: {e}"
 
 
-def test_call_model_disables_thinking_and_logs_stop_reason():
-    # Regression test: claude-sonnet-5 runs with adaptive thinking
-    # (effort: high) by default unless thinking={"type": "disabled"}
-    # is explicitly passed — a real production run omitted this and
-    # exhausted the entire max_tokens budget on a thinking block with
-    # zero text output (block_types: ['thinking'], 2026-09-24 workflow
-    # run). Also confirms stop_reason is now logged, closing the
-    # diagnostic gap that made that failure take three review rounds
-    # to actually root-cause (stop_reason was never visible anywhere).
+def test_call_model_sends_low_effort_and_logs_stop_reason():
+    # claude-sonnet-5-6 rejects thinking "disabled" with a 400: the request
+    # carries no "thinking" field and bounds thinking with effort "low".
+    # stop_reason is logged so that a truncated response can be diagnosed.
     fake_payload = {
         "post": "some post",
         "fact_or_product": "x",
@@ -1360,7 +1357,9 @@ def test_call_model_disables_thinking_and_logs_stop_reason():
         with contextlib.redirect_stdout(captured):
             author_llm.call_model("irrelevant prompt")
 
-    assert mock_client.messages.create.call_args.kwargs["thinking"] == {"type": "disabled"}
+    request = mock_client.messages.create.call_args.kwargs
+    assert "thinking" not in request
+    assert request["output_config"] == {"effort": "low"}
     assert "stop_reason: end_turn" in captured.getvalue()
 
 
@@ -1398,8 +1397,8 @@ def test_call_model_defaults_leave_the_linkedin_request_unchanged():
     assert result == _CALL_MODEL_PAYLOAD
     assert request == {
         "model": author_llm.MODEL,
-        "max_tokens": 4096,
-        "thinking": {"type": "disabled"},
+        "max_tokens": 16000,
+        "output_config": {"effort": "low"},
         "messages": [{"role": "user", "content": "the prompt"}],
     }
     assert "system" not in request
@@ -1417,7 +1416,8 @@ def test_call_model_accepts_the_keyword_parameters_the_habr_path_passes():
     assert request["max_tokens"] == 321
     assert request["system"] == "the system text"
     assert request["messages"] == [{"role": "user", "content": "the prompt"}]
-    assert request["thinking"] == {"type": "disabled"}  # still never adaptive thinking
+    assert request["output_config"] == {"effort": "low"}
+    assert "thinking" not in request
     key_lookup.assert_called_once_with("HABR_TEST_KEY")
 
 

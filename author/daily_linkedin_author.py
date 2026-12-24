@@ -42,7 +42,7 @@ import identity_state as identity_state_module
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 # Model used for this component's single LLM call.
-MODEL = "claude-sonnet-5"
+MODEL = "claude-sonnet-5-6"
 
 
 class AuthorLLMError(RuntimeError):
@@ -1076,7 +1076,7 @@ def call_model(
     prompt: str,
     *,
     model: str = MODEL,
-    max_tokens: int = 4096,
+    max_tokens: int = 16000,
     api_key_env: str = API_KEY_ENV,
     system: str | None = None,
     usage_sink: dict | None = None,
@@ -1084,21 +1084,16 @@ def call_model(
     # The keyword-only parameters default to this function's original
     # behaviour (LinkedIn path unchanged); the Habr draft path passes its own
     # model, token limit, API-key variable and system instructions.
-    # thinking={"type": "disabled"} is required, not optional, on
-    # claude-sonnet-5: unlike earlier Sonnet models, a request with no
-    # `thinking` field runs with adaptive thinking (effort: high) by
-    # default (https://platform.claude.com/docs/en/models/sonnet-5/
-    # whats-new-sonnet-5). max_tokens is a hard limit on combined
-    # thinking + text output, so without this, the model can exhaust
-    # the entire budget on its thinking block before producing any
-    # text — confirmed as the actual cause of a real production
-    # failure (block_types: ['thinking'], 2026-09-24 workflow run).
+    # claude-sonnet-5-6 rejects thinking "disabled" with a 400, so thinking
+    # is on and effort "low" bounds it. max_tokens is a hard limit on
+    # thinking and text together: a 4096 limit once went entirely to
+    # thinking and left no text (2026-09-24 workflow run).
     api_key = _get_api_key() if api_key_env == API_KEY_ENV else _get_api_key(api_key_env)
     client = anthropic.Anthropic(api_key=api_key)
     request = {
         "model": model,
         "max_tokens": max_tokens,
-        "thinking": {"type": "disabled"},
+        "output_config": {"effort": "low"},
         "messages": [{"role": "user", "content": prompt}],
     }
     if system is not None:
