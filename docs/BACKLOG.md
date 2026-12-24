@@ -3936,23 +3936,20 @@ Sprint 2.
 The last two items come from the internal review of the fix. The reports are
 not tracked in the repository.
 
-### [B-092] P1 — Packages are written to `output/packages/`, the workflow expects `packages/`
+### [B-092] P1 — Packages are written to `output/packages/`, the workflow expects `packages/` — RESOLVED
 
 Found: 2026-12-24. Read of the runtime workflow while preparing the push of M10
 Sprint 2.
 
-The runtime workflow sets `REGISTRY_OUTPUT_DIR` to `registry/output`, so the
-publisher writes packages to `registry/output/packages/`. The steps "Commit
-packages" and "Deliver agent channels" of
-`.github/workflows/linkedin-daily-publish.yml` in `article-pipeline-runtime` use
-`registry/packages/`. Shown by `gh api
-repos/mikkiola/article-pipeline-runtime/contents/.github/workflows/linkedin-daily-publish.yml`
-and `_package_dir` in `linkedin_publisher/daily_publish.py`. The existing commit
-step stages `output/`, so the packages are kept in Git and a retry finds them.
-The delivery step of Sprint 3 would find no package.
+The runtime workflow sets `REGISTRY_OUTPUT_DIR` to `registry/output` and uses
+`registry/packages/` in the steps "Commit packages" and "Deliver agent
+channels". The publisher wrote packages to `registry/output/packages/`.
 
-- [ ] Before the delivery step of Sprint 3, make the publisher and the workflow
-      name one directory, and move the packages that already exist.
+- [x] The publisher writes to `packages/` beside the record directory. Shown by
+      `python3 -m pytest linkedin_publisher -q -k runtime_workflow`. No package
+      existed to move: `gh api
+      "repos/mikkiola/article-pipeline-runtime/contents?ref=registry-data"`
+      listed `output` and `state` only.
 
 **Source.** The workflow file and the publisher code, read on 2026-12-24. No
 workflow run with this code was observed.

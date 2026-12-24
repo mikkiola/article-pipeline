@@ -6,8 +6,8 @@ LinkedIn publication fails. Public representations derive from it through
 `cross_post/projection.py`; nothing here is public.
 
 Layout: `<registry store>/packages/<content_id>.json`, where the registry
-store is `REGISTRY_OUTPUT_DIR` (the same directory the Registry writer
-uses) or `publication_registry/output`.
+store is the parent of the Registry record directory (`REGISTRY_OUTPUT_DIR`,
+or `publication_registry/output`).
 """
 
 from __future__ import annotations
@@ -42,11 +42,14 @@ class PackageConflictError(RuntimeError):
     """A package for this content_id exists with different content. Never overwritten."""
 
 
-def package_dir() -> Path:
-    base = os.environ.get("REGISTRY_OUTPUT_DIR") or str(
+def package_dir(output_dir: str | None = None) -> Path:
+    """`packages/` beside the Registry record directory: the runtime workflow
+    sets REGISTRY_OUTPUT_DIR to `<store>/output` and commits
+    `<store>/packages/`."""
+    base = output_dir or os.environ.get("REGISTRY_OUTPUT_DIR") or str(
         Path(__file__).resolve().parent.parent / "publication_registry" / "output"
     )
-    return Path(base) / PACKAGE_DIR_NAME
+    return Path(base).parent / PACKAGE_DIR_NAME
 
 
 def package_path(content_id: str, directory: Path | None = None) -> Path:

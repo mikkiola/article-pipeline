@@ -297,7 +297,7 @@ def classify_gate_block(units: list, pre_filter_results: list[dict]) -> RunResul
 
 
 def _package_dir() -> Path:
-    return Path(registry_writer.OUTPUT_DIR) / "packages"
+    return cross_post_package.package_dir(registry_writer.OUTPUT_DIR)
 
 
 def _read_stored_package(content_id: str) -> dict | None:

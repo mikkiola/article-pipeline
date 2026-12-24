@@ -703,6 +703,7 @@ nothing to the goal file.
 
 58. **Package before any external write (R-01).** `cross_post/package.py`
    writes `packages/linkedin-YYYY-MM-DD.json` in the Registry store,
+   beside the record directory that `REGISTRY_OUTPUT_DIR` names,
    inside `run()` after response validation and the automation-only
    branch and before `publish_post`
    (`linkedin_publisher/daily_publish.py:450`). The call of

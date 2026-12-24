@@ -613,11 +613,7 @@ def _invalid_unit(unit_id="u2", repo="archi-kg", detail="daily_brief schema_vers
 
 def _registry_is_empty(tmp_path):
     registry_dir = tmp_path / "registry"
-    # The M10 internal package lives under registry/packages/ (SPEC.md
-    # requirement 58); this helper is about Registry records only.
-    return not registry_dir.exists() or [
-        p for p in registry_dir.iterdir() if p.name != "packages"
-    ] == []
+    return not registry_dir.exists() or list(registry_dir.iterdir()) == []
 
 
 def test_published_outcome_exit_0_and_pass_record(monkeypatch, tmp_path, capsys):
@@ -994,10 +990,7 @@ def test_outcome_file_is_written_when_env_set_and_not_in_registry_dir(monkeypatc
     payload = json.loads(outcome_file.read_text(encoding="utf-8"))
     assert payload["outcome"] == "PUBLISHED"
     assert "retention_note" not in payload
-    assert sorted(p.name for p in (tmp_path / "registry").iterdir()) == [
-        f"{_CONTENT_ID}.json",
-        "packages",
-    ]
+    assert [p.name for p in (tmp_path / "registry").iterdir()] == [f"{_CONTENT_ID}.json"]
 
 
 def test_no_outcome_file_when_env_unset(monkeypatch, tmp_path):
@@ -1057,7 +1050,21 @@ def test_unparseable_registry_record_through_main_is_failed_exit_1_and_does_not_
 
 
 def _package_file(tmp_path):
-    return tmp_path / "registry" / "packages" / f"{_CONTENT_ID}.json"
+    # `packages/` is beside the Registry record directory, not inside it.
+    return tmp_path / "packages" / f"{_CONTENT_ID}.json"
+
+
+def test_R_01_package_is_written_where_the_runtime_workflow_commits_it(monkeypatch, tmp_path):
+    # The workflow sets REGISTRY_OUTPUT_DIR to <store>/output and commits
+    # <store>/packages/ (SPEC.md requirements 58 and 64).
+    _setup_main(monkeypatch, tmp_path)
+    store = tmp_path / "store"
+    monkeypatch.setattr(daily_publish.registry_writer, "OUTPUT_DIR", str(store / "output"))
+
+    assert daily_publish.main() == 0
+
+    assert (store / "packages" / f"{_CONTENT_ID}.json").is_file()
+    assert not (store / "output" / "packages").exists()
 
 
 def test_R_01_package_saved_before_publish(monkeypatch, tmp_path):
