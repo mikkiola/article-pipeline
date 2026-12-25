@@ -3915,11 +3915,14 @@ MEDIUM defects. The author reproduced them offline with `call_model` and the
 LinkedIn client simulated. The Owner decided on 2026-12-24 not to fix them in
 Sprint 2. Fixed after Sprint 2, with regression tests
 (`python3 -m pytest author cross_post linkedin_publisher -q`): every item marked
-done. Open: `date_published`.
+done. Open: `date_published` and the rest of the short-string item.
 
-- [x] `cross_post/projection.py`: a commit text shorter than 12 characters or a
+- [ ] `cross_post/projection.py`: a commit text shorter than 12 characters or a
       file name shorter than 6 characters passes into the public projection
       (requirement 69).
+      Narrowed: a one-word commit text shorter than 12 characters and a file
+      name shorter than 6 characters without a dot or a slash are still not
+      matched (`SPEC.md`, the status line of the projection item).
 - [x] `author/daily_linkedin_author.py` (`validate_agent_fields`) accepts
       "zero", "one", and ".5" as numbers that no fact holds, and the Evidence
       numbers lose the sign of "-1" (requirement 61).
