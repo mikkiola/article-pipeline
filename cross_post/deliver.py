@@ -10,8 +10,8 @@ is the absence of an attempt, `unknown` is an attempt whose result was not
 read, `confirmed` is final. `sent` exists only inside a run; `unknown` is saved
 before a request, so a run that breaks off leaves `unknown`.
 
-Pace: each channel gets at most one new publication per UTC day, the newest
-material first. Archive materials (`origin` other than `known`) are held: bulk
+Pace: DEV gets at most one publication per UTC day, the newest material first;
+the GitHub channels get every pending material. Archive materials (`origin` other than `known`) are held: bulk
 delivery of the archive needs the Owner's separate word.
 
 Channels are off unless their switch is "true". Configuration comes from the
@@ -84,6 +84,8 @@ _CONTENT_ID_RE = re.compile(r"^linkedin-(\d{4}-\d{2}-\d{2})$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # DEV and Jekyll run these as template code and would change the text.
 _TEMPLATE_MARKS = ("{{", "{%")
+# The rendered "Cite as" section of a page, up to the next rule or heading.
+_CITE_AS_RE = re.compile(r"<h2[^>]*>\s*Cite as\s*</h2>(.*?)(?=<hr|<h[1-6]|</body|\Z)", re.DOTALL)
 
 DEVTO_API = "https://dev.to/api/articles"
 DEVTO_PER_PAGE = 1000
@@ -146,10 +148,30 @@ class Settings:
         )
 
 
+def _utc_day(stamp) -> str | None:
+    """The UTC date of an ISO 8601 time, or None when there is none."""
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    except (AttributeError, ValueError):
+        return None
+
+
+def _is_publication(article) -> bool:
+    """A DEV article that readers can open: an id, a public URL, and no sign
+    that it is a draft."""
+    return (
+        isinstance(article, dict)
+        and isinstance(article.get("id"), int)
+        and isinstance(article.get("url"), str)
+        and article["url"].startswith("https://")
+        and article.get("published") is not False
+        and ("published_at" not in article or article["published_at"] is not None)
+    )
+
+
 @dataclass
 class Material:
     content_id: str
-    package: dict
     projection: dict
     rendered: render.RenderedMaterial
 
@@ -238,6 +260,10 @@ class PublicRepo:
             return None
         return value if isinstance(value, str) and _DATE_RE.match(value) else None
 
+    def was_published(self, name: str) -> bool:
+        """True when the remote branch ever held the file."""
+        return bool(self._git("log", "-1", "--format=%H", f"origin/{self.branch}", "--", name).strip())
+
     def publish(self, files: dict[str, str], message: str) -> None:
         self._git("merge", "--ff-only", "--quiet", f"origin/{self.branch}")
         for name, text in files.items():
@@ -312,7 +338,15 @@ class Delivery:
             return True
         return record is not None and record.gate_status == "pass"
 
-    def _write_record(self, channel: str, content_id: str, url: str, published_at: datetime) -> None:
+    def _state_or_ready(self, channel: str, content_id: str) -> dict:
+        """The state of another channel: its broken file stops its own writes
+        only."""
+        try:
+            return self.state(channel, content_id)
+        except StateError:
+            return {"state": "ready"}
+
+    def _write_record(self, channel: str, content_id: str, url: str, published_at: datetime) -> bool:
         package = self.packages[content_id]
         try:
             registry_writer.write_record(PublicationRecord(
@@ -326,23 +360,23 @@ class Delivery:
                 gate_status="pass",
                 gate_evaluated_at=datetime.fromisoformat(package["gate_evaluated_at"]),
             ))
-        except Exception as error:  # noqa: BLE001 — retried by the next run from the state
+        except Exception as error:  # noqa: BLE001 — retried by the next run
             self.report.failures.append(f"{channel} {content_id}: registry_record:{type(error).__name__}")
+            return False
+        return True
 
     def confirm(self, channel: str, content_id: str, url: str, published_at: datetime, **values) -> None:
+        """The record comes first: without it the channel stays `unknown`, and
+        the next run finds the publication again and repeats only the record."""
         previous = self.state(channel, content_id)
+        if not self._write_record(channel, content_id, url, published_at):
+            self.save_state(channel, content_id, "unknown",
+                            **{k: previous[k] for k in ("attempted_on", "pushed") if k in previous})
+            return
         kept = {k: previous[k] for k in ("attempted_on", "pushed") if k in previous}
         self.save_state(channel, content_id, "confirmed", url=url,
                         published_at=published_at.isoformat(), **{**kept, **values})
-        self._write_record(channel, content_id, url, published_at)
         self.report.confirmed.append(f"{channel} {content_id} {url}")
-
-    def used_today(self, *channels: str) -> bool:
-        for channel in channels:
-            for content_id in self.packages:
-                if self.state(channel, content_id).get("attempted_on") == self.today:
-                    return True
-        return False
 
     # --- materials ---------------------------------------------------------
 
@@ -408,7 +442,7 @@ class Delivery:
                 reason = "template_syntax_in_text"
             else:
                 proj.scan_material(rendered)
-                material = Material(content_id, package, projection, rendered)
+                material = Material(content_id, projection, rendered)
         except proj.SecretFoundError:
             reason = "secret_scan_blocked"
         except (proj.ProjectionError, render.RenderError) as error:
@@ -436,14 +470,19 @@ class Delivery:
             return
         repo = PublicRepo(self.settings.repo_dir)
         fetched = False
-        published = False
         for content_id in content_ids:
             try:
-                pending = [c for c in channels if not self.is_done(c, content_id)]
+                pending = []
+                for channel in channels:
+                    try:
+                        if not self.is_done(channel, content_id):
+                            pending.append(channel)
+                    except Exception as error:  # noqa: BLE001 — stops this channel only
+                        self.report.failures.append(f"{channel} {content_id}: {type(error).__name__}")
                 if not pending:
                     continue
-                pushed_before = (self.state(GITHUB_MD, content_id)["state"] == "confirmed"
-                                 or self.state(GITHUB_PAGES, content_id).get("pushed", False))
+                pushed_before = (self._state_or_ready(GITHUB_MD, content_id)["state"] == "confirmed"
+                                 or self._state_or_ready(GITHUB_PAGES, content_id).get("pushed", False))
                 if pushed_before and GITHUB_MD not in pending:
                     continue  # only the page check is left
                 if not fetched:
@@ -462,13 +501,10 @@ class Delivery:
                     self.report.failures.append(f"github {content_id}: remote_content_differs")
                     continue
                 if found == "absent":
-                    if pushed_before:
+                    if pushed_before or any(repo.was_published(name) for name in material.files):
                         continue  # published once and removed since; not put back
-                    if published or self.used_today(GITHUB_MD, GITHUB_PAGES):
-                        continue
-                    published = True
                     for channel in pending:
-                        self.save_state(channel, content_id, "unknown", attempted_on=self.today)
+                        self.save_state(channel, content_id, "unknown")
                     try:
                         repo.publish(material.files, f"publish {content_id}")
                     except RepositoryError:
@@ -480,9 +516,7 @@ class Delivery:
                         if repo.compare(material.files) != "same":
                             raise RepositoryError("the pushed files are not on the remote")
                 if GITHUB_PAGES in pending:
-                    state = self.state(GITHUB_PAGES, content_id)
-                    self.save_state(GITHUB_PAGES, content_id, "unknown", pushed=True,
-                                    **{k: state[k] for k in ("attempted_on",) if k in state})
+                    self.save_state(GITHUB_PAGES, content_id, "unknown", pushed=True)
                 if GITHUB_MD in pending:
                     name = f"materials/{content_id}.md"
                     self.confirm(GITHUB_MD, content_id, f"{self.settings.repo_web_url}/blob/{repo.branch}/{name}",
@@ -496,13 +530,14 @@ class Delivery:
     def _page_is_served(self, url: str, content_id: str) -> bool:
         try:
             response = self.http.get(url, timeout=HTTP_TIMEOUT_SECONDS)
-            return response.status_code == 200 and content_id in response.text
+            return response.status_code == 200 and any(
+                f"({content_id})" in block for block in _CITE_AS_RE.findall(response.text))
         except requests.RequestException:
             return False
 
     def check_pages(self, content_ids: list[str]) -> None:
-        """A page is confirmed only by a 200 answer that holds the content_id
-        (requirement 75). A page not served yet stays `unknown` for the next
+        """A page is confirmed only by a 200 answer whose "Cite as" block holds
+        the content_id (requirement 75). A page not served yet stays `unknown` for the next
         run; only the newest one is waited for."""
         if GITHUB_PAGES not in self.settings.enabled:
             return
@@ -512,7 +547,7 @@ class Delivery:
                 if self.is_done(GITHUB_PAGES, content_id):
                     continue
                 if not (self.state(GITHUB_PAGES, content_id).get("pushed")
-                        or self.state(GITHUB_MD, content_id)["state"] == "confirmed"):
+                        or self._state_or_ready(GITHUB_MD, content_id)["state"] == "confirmed"):
                     continue  # the files of this material are not published yet
                 url = proj.canonical_url(self.settings.config, content_id)
                 attempts = 1 if waited else PAGE_ATTEMPTS
@@ -557,13 +592,42 @@ class Delivery:
             if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
                 raise ListingIncomplete("not_a_list")
             for item in items:
-                if item.get("canonical_url"):
-                    articles[str(item["canonical_url"]).rstrip("/")] = item
+                canonical = item.get("canonical_url")
+                if not isinstance(item.get("id"), int) or not isinstance(canonical, str) or not canonical:
+                    raise ListingIncomplete("unusable_item")  # it cannot be matched
+                articles[canonical.rstrip("/")] = item
             if len(items) < DEVTO_PER_PAGE:
                 return articles
         raise ListingIncomplete("too_many_pages")
 
+    def _published_today(self, articles: dict[str, dict]) -> bool:
+        """DEV has had its publication of the day: an attempt recorded here, an
+        article of the account, or a Registry record (requirement 72). The last
+        two hold when the state of an earlier run was lost. An unreadable state
+        may hide an attempt of today, so it counts as one."""
+        if any(_utc_day(a.get("published_at")) == self.today for a in articles.values()):
+            return True
+        for content_id in self.packages:
+            try:
+                attempted_on = self.state(DEVTO, content_id).get("attempted_on")
+            except StateError:
+                return True
+            if attempted_on == self.today:
+                return True
+            record = registry_writer.read_record(self.record_id(DEVTO, content_id))
+            if record is not None and record.published_at.astimezone(timezone.utc).strftime("%Y-%m-%d") == self.today:
+                return True
+        return False
+
     def _confirm_article(self, content_id: str, article: dict) -> None:
+        """Confirms only an article that readers can open; anything else is held
+        as `unknown`: no record, and no second request while it is listed."""
+        if not _is_publication(article):
+            state = self.state(DEVTO, content_id)
+            self.save_state(DEVTO, content_id, "unknown", reason="not_published",
+                            **{k: state[k] for k in ("attempted_on",) if k in state})
+            self.report.failures.append(f"{DEVTO} {content_id}: not_a_publication")
+            return
         stamp = article.get("published_at")
         published_at = datetime.fromisoformat(stamp.replace("Z", "+00:00")) if stamp else self.now
         self.confirm(DEVTO, content_id, article["url"], published_at, id=article["id"])
@@ -604,7 +668,7 @@ class Delivery:
                 self._confirm_article(content_id, article)
             except Exception as error:  # noqa: BLE001
                 self.report.failures.append(f"{DEVTO} {content_id}: {type(error).__name__}")
-        if self.used_today(DEVTO):
+        if self._published_today(articles):
             self.report.pending.extend(f"{DEVTO} {c}: daily_limit" for c in missing)
             return
         for content_id in missing:
@@ -633,7 +697,7 @@ class Delivery:
                 article = response.json()
         except (requests.RequestException, ValueError):
             pass
-        if isinstance(article, dict) and isinstance(article.get("id"), int) and isinstance(article.get("url"), str):
+        if isinstance(article, dict):
             try:
                 self._confirm_article(content_id, article)
             except Exception as error:  # noqa: BLE001 — stays unknown; the next run finds it

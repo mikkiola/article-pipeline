@@ -3,6 +3,7 @@ are simulated; the public repository is a local bare Git repository. No network,
 no model call."""
 
 import json
+import shutil
 import subprocess
 from datetime import datetime, timedelta, timezone
 
@@ -38,6 +39,10 @@ class Response:
         return self._payload
 
 
+def served_page(content_id):
+    return f'<h2 id="cite-as">Cite as</h2>\n<p>Author. "T" ({content_id}), published.</p>\n<hr />'
+
+
 class Http:
     """A DEV account and a Pages site. `post_result` and `list_result` replace
     the normal answer with a Response or an exception."""
@@ -60,7 +65,7 @@ class Http:
             return Response(200, self.articles[(page - 1) * size:page * size])
         if not self.pages_up:
             return Response(404)
-        return Response(200, text=f"<p>({url.rsplit('/', 1)[-1][:-len('.html')]})</p>")
+        return Response(200, text=served_page(url.rsplit('/', 1)[-1][:-len('.html')]))
 
     def post(self, url, json=None, **kwargs):
         self.posts.append(json["article"])
@@ -298,7 +303,7 @@ def test_R_10_an_unreadable_state_file_stops_only_its_own_write(world):
     assert world.state("github_md") == "confirmed"
 
 
-def test_R_15_the_newest_material_goes_first_and_one_per_day(world):
+def test_R_15_dev_takes_the_newest_one_per_day_and_github_takes_all(world):
     world.add(OLD)
     world.add(NEW)
 
@@ -306,11 +311,11 @@ def test_R_15_the_newest_material_goes_first_and_one_per_day(world):
     world.run()
 
     assert [a["canonical_url"] for a in world.http.posts] == [f"{BASE}/materials/{NEW}.html"]
-    assert world.remote_files() == [f"materials/{NEW}.json", f"materials/{NEW}.md"]
+    assert len(world.remote_files()) == 4
+    assert world.state("github_md", OLD) == "confirmed" and world.state("github_pages", OLD) == "confirmed"
 
     world.run(now=NOW + timedelta(days=1))
     assert [a["canonical_url"] for a in world.http.posts][1:] == [f"{BASE}/materials/{OLD}.html"]
-    assert len(world.remote_files()) == 4
 
 
 def test_R_15_an_archive_material_is_held(world):
@@ -476,3 +481,125 @@ def test_R_12_without_a_linkedin_record_the_first_delivery_day_is_kept(world):
     assert "2026-12-19" not in world.published(f"materials/{NEW}.md")
     assert "2026-12-25" in world.http.posts[0]["body_markdown"]
     assert "2026-12-27" not in world.http.posts[0]["body_markdown"]
+
+
+def test_R_15_a_publication_of_today_found_after_lost_state_counts(world):
+    world.add(OLD)
+    world.add(NEW)
+    world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+    shutil.rmtree(world.store / "delivery")
+    shutil.rmtree(world.store / "output")
+
+    world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+
+    assert len(world.http.posts) == 1
+
+
+@pytest.mark.parametrize("answer", [
+    {"id": 1, "url": ""},
+    {"id": 1, "url": "https://dev.to/a/1", "published": False},
+    {"id": 1, "url": "https://dev.to/a/1", "published_at": None},
+])
+def test_R_11_an_answer_without_a_publication_is_not_a_pass(world, answer):
+    world.add()
+    world.http.post_result = Response(201, answer)
+
+    report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+
+    assert world.state("devto") == "unknown" and world.record("devto-2026-12-18") is None
+    assert report.exit_code == 1
+
+
+def test_R_11_a_listed_draft_is_not_a_pass_and_is_not_posted_again(world):
+    world.add()
+    world.http.articles.append({"id": 3, "url": "https://dev.to/a/3", "published": False, "published_at": None,
+                                "canonical_url": f"{BASE}/materials/{NEW}.html"})
+
+    report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+
+    assert not world.http.posts and world.record("devto-2026-12-18") is None
+    assert report.exit_code == 1
+
+
+@pytest.mark.parametrize("item", [{}, {"id": 1}, {"canonical_url": "x"}])
+def test_R_09_an_unusable_list_item_makes_no_post(world, item):
+    world.add()
+    world.http.articles = [item]
+
+    report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+
+    assert not world.http.posts and report.exit_code == 1
+
+
+def test_R_18_a_link_to_the_material_is_not_the_cite_as_block(world):
+    world.add()
+    world.http.get = lambda url, **kwargs: Response(200, text=f'<a href="/materials/{NEW}.html">{NEW}</a> ({NEW})')
+
+    world.run(switches=("CROSSPOST_GITHUB_PAGES_ENABLED",))
+
+    assert world.state("github_pages") == "unknown" and world.record("github-pages-2026-12-18") is None
+
+
+def test_R_10_a_broken_state_of_a_channel_that_is_off_does_not_stop_the_others(world):
+    world.add()
+    (world.store / "delivery").mkdir(parents=True)
+    (world.store / "delivery" / f"github_pages-{NEW}.json").write_text("{", encoding="utf-8")
+
+    world.run(switches=("CROSSPOST_GITHUB_MD_ENABLED",))
+
+    assert world.state("github_md") == "confirmed"
+
+    world.run(switches=ALL[1:])
+    assert world.state("github_md") == "confirmed"
+
+
+def test_R_10_a_broken_pages_state_that_is_on_does_not_stop_markdown(world):
+    world.add()
+    (world.store / "delivery").mkdir(parents=True)
+    (world.store / "delivery" / f"github_pages-{NEW}.json").write_text("{", encoding="utf-8")
+
+    report = world.run(switches=ALL[1:])
+
+    assert world.state("github_md") == "confirmed" and report.exit_code == 1
+
+
+def test_R_16_a_removed_file_is_not_put_back_after_lost_state(world):
+    world.add()
+    world.run(switches=("CROSSPOST_GITHUB_MD_ENABLED",))
+    git(world.checkout, "rm", "--quiet", "-r", "materials")
+    git(world.checkout, "commit", "--quiet", "-m", "remove")
+    git(world.checkout, "push", "--quiet", "origin", "main")
+    shutil.rmtree(world.store / "delivery")
+    shutil.rmtree(world.store / "output")
+
+    world.run(switches=("CROSSPOST_GITHUB_MD_ENABLED",))
+
+    assert world.remote_files() == []
+
+
+def test_R_08_a_failed_record_write_is_not_confirmed_and_recovers(world, monkeypatch):
+    world.add()
+
+    def fail(record):
+        raise OSError("disk")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(deliver.registry_writer, "write_record", fail)
+        report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+    assert report.confirmed == [] and world.state("devto") == "unknown"
+
+    world.run(switches=("CROSSPOST_DEVTO_ENABLED",), now=NOW + timedelta(days=1))
+
+    assert world.state("devto") == "confirmed" and world.record("devto-2026-12-18")
+    assert len(world.http.posts) == 1
+
+
+def test_R_15_an_unreadable_dev_state_of_another_material_makes_no_post(world):
+    world.add(OLD)
+    world.add(NEW)
+    (world.store / "delivery").mkdir(parents=True)
+    (world.store / "delivery" / f"devto-{OLD}.json").write_text("{", encoding="utf-8")
+
+    report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
+
+    assert not world.http.posts and report.exit_code == 1

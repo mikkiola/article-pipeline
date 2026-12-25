@@ -36,12 +36,8 @@ WHITELIST = (
 _COMMIT_LINK_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$")
 
 # A commit text of at least MIN_COMMIT_TEXT_CHARS is matched anywhere; a shorter
-# one of two or more words is matched as whole words. A file name of at least
-# MIN_FILE_NAME_CHARS, or one with a dot or a slash, is matched as a whole word.
-# Not matched: a short one-word commit text ("fix", "wip") and a short name
-# without a dot or a slash, because ordinary prose holds the same words.
+# one, and every file name, is matched as a whole word.
 MIN_COMMIT_TEXT_CHARS = 12
-MIN_FILE_NAME_CHARS = 6
 _CHECKED_TEXT_FIELDS = ("post", "title", "question", "claim", "limits")
 
 
@@ -126,12 +122,11 @@ def check_public_values(package: dict) -> None:
         for commit_text in terms["commit_texts"]:
             wanted = _normalize(commit_text)
             long_enough = len(wanted) >= MIN_COMMIT_TEXT_CHARS and wanted in normalized
-            if long_enough or (" " in wanted and _contains_name(normalized, wanted)):
+            if long_enough or (wanted and _contains_name(normalized, wanted)):
                 raise ProjectionError(f"{field} holds a verbatim commit text")
         for file_name in terms["file_names"]:
             wanted = _normalize(file_name)
-            looks_like_a_file = len(wanted) >= MIN_FILE_NAME_CHARS or "." in wanted or "/" in wanted
-            if looks_like_a_file and _contains_name(normalized, wanted):
+            if wanted and _contains_name(normalized, wanted):
                 raise ProjectionError(f"{field} holds a file name of the source material")
 
 

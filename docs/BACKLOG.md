@@ -3915,14 +3915,11 @@ MEDIUM defects. The author reproduced them offline with `call_model` and the
 LinkedIn client simulated. The Owner decided on 2026-12-24 not to fix them in
 Sprint 2. Fixed after Sprint 2, with regression tests
 (`python3 -m pytest author cross_post linkedin_publisher -q`): every item marked
-done. Open: the rest of the short-string item.
+done. Open: none.
 
-- [ ] `cross_post/projection.py`: a commit text shorter than 12 characters or a
+- [x] `cross_post/projection.py`: a commit text shorter than 12 characters or a
       file name shorter than 6 characters passes into the public projection
-      (requirement 69).
-      Narrowed: a one-word commit text shorter than 12 characters and a file
-      name shorter than 6 characters without a dot or a slash are still not
-      matched (`SPEC.md`, the status line of the projection item).
+      (requirement 69). Every such name is now matched as a whole word.
 - [x] `author/daily_linkedin_author.py` (`validate_agent_fields`) accepts
       "zero", "one", and ".5" as numbers that no fact holds, and the Evidence
       numbers lose the sign of "-1" (requirement 61).
@@ -3970,8 +3967,8 @@ reading is the evidence; none was reproduced against a real service.
 - [ ] The run report prints the `agent_failure_reason` text of a package, while
       the `Report` docstring names reason codes only (`cross_post/deliver.py`,
       `load_packages`).
-- [ ] The DEV listing walk does not check `published` or `url`. A listed article
-      without `url` blocks its material with a failure on every run.
+- [x] The DEV listing walk does not check `published` or `url`. Such an article
+      is now held without a record and without a second request.
 - [ ] After a lost POST response, a later day posts again when the DEV listing
       does not show the article yet. Whether the listing can lag is unknown.
 - [ ] A failed push leaves a local commit in the public repository checkout. A

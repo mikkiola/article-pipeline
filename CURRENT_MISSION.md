@@ -17,11 +17,10 @@ experiment. Its requirements are in
 [docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md).
 
 ## CURRENT STEP
-The Owner reviews the M10 addition to `SPEC.md`. You MUST NOT write code
-before that review. `git ls-files cross_post` prints nothing. Sprints for
-milestones M1 to M9 are not defined: `grep -n "^### Sprint" SPEC.md` lists
-the M10 sprints only. After the review, plan those sprints, then start with
-the runtime workflow change of M10, every channel off.
+M10 Sprints 2 and 3 are written; the status lines under `## Milestones` of
+`SPEC.md` hold their state. Close the external review of Sprint 3, then start
+Sprint 4. Sprints for milestones M1 to M9 are not defined: `grep -n "^### Sprint"
+SPEC.md` lists the M10 sprints only.
 
 ## DONE WHEN
 - Every milestone item of `SPEC.md` that no BLOCKERS entry holds back is MET

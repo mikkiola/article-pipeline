@@ -148,6 +148,8 @@ _SHORT_TERMS = {"private_repos": [], "commit_texts": ["bump deps", "wip", "fix: 
     ("I rotated .env today.", "a file name of the source material"),
     ("I wrote: bump deps.", "a verbatim commit text"),
     ("The subject was fix: ci", "a verbatim commit text"),
+    ("I will run it.", "a file name of the source material"),
+    ("This is wip.", "a verbatim commit text"),
 ])
 def test_R_12_a_short_file_name_or_commit_text_refuses_the_projection(text, kind):
     message = _projection_error(internal_terms=_SHORT_TERMS, response={"post": text})
@@ -155,8 +157,9 @@ def test_R_12_a_short_file_name_or_commit_text_refuses_the_projection(text, kind
 
 
 def test_R_12_a_short_term_inside_ordinary_prose_passes():
-    text = "I run the data.py job. A wipe of the cache and a bump of dependencies."
-    package = make_package(response=dict(FACT_RESPONSE, post=text), internal_terms=_SHORT_TERMS,
+    text = "I start the data.py job. A wipe of the cache and a bump of dependencies."
+    terms = dict(_SHORT_TERMS, file_names=["a.py", ".env", "src/x.js"])
+    package = make_package(response=dict(FACT_RESPONSE, post=text), internal_terms=terms,
                            evidence={"commits": [], "numbers": []})
     assert proj.build_projection(package, make_config())["post"] == text
 
