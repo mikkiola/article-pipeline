@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. Humans: read [README.
 
 ## What this repository is
 
-Python components of an evidence-grounded publishing pipeline (claim extraction, evidence, strategy layer, author, LinkedIn publisher, registry). It is product code only. Credentials, scheduled runs and live registry data belong to a private runtime repository and must never be added here.
+Python components of an evidence-grounded publishing pipeline (claim extraction, evidence, strategy layer, author, LinkedIn publisher, registry, delivery to other channels). It is product code only. Credentials, scheduled runs and live registry data belong to a private runtime repository and must never be added here.
 
 ## Find your way
 
@@ -29,6 +29,7 @@ Hooks are installed only when you run the setup. Once installed, they block comm
 python3 -m pytest strategy_layer -q
 python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
+python3 -m pytest cross_post -q
 ```
 
 Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests are mocked.
