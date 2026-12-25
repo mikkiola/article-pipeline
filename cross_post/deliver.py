@@ -157,15 +157,15 @@ def _utc_day(stamp) -> str | None:
 
 
 def _is_publication(article) -> bool:
-    """A DEV article that readers can open: an id, a public URL, and no sign
-    that it is a draft."""
+    """A DEV article that readers can open: an id, a public URL, a publication
+    time, and no sign that it is a draft."""
     return (
         isinstance(article, dict)
         and isinstance(article.get("id"), int)
         and isinstance(article.get("url"), str)
         and article["url"].startswith("https://")
         and article.get("published") is not False
-        and ("published_at" not in article or article["published_at"] is not None)
+        and _utc_day(article.get("published_at")) is not None
     )
 
 
@@ -628,8 +628,7 @@ class Delivery:
                             **{k: state[k] for k in ("attempted_on",) if k in state})
             self.report.failures.append(f"{DEVTO} {content_id}: not_a_publication")
             return
-        stamp = article.get("published_at")
-        published_at = datetime.fromisoformat(stamp.replace("Z", "+00:00")) if stamp else self.now
+        published_at = datetime.fromisoformat(article["published_at"].replace("Z", "+00:00"))
         self.confirm(DEVTO, content_id, article["url"], published_at, id=article["id"])
 
     def deliver_devto(self, content_ids: list[str]) -> None:

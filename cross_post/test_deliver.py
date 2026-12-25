@@ -248,7 +248,7 @@ def test_R_09_the_walk_reads_every_page_before_a_request(world, monkeypatch):
     monkeypatch.setattr(deliver, "DEVTO_PER_PAGE", 2)
     world.add()
     world.http.articles = [{"id": n, "url": "u", "canonical_url": f"other-{n}"} for n in range(4)]
-    world.http.articles.append({"id": 9, "url": "https://dev.to/a/9",
+    world.http.articles.append({"id": 9, "url": "https://dev.to/a/9", "published_at": "2026-12-20T04:00:00Z",
                                 "canonical_url": f"{BASE}/materials/{NEW}.html"})
 
     world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
@@ -499,6 +499,8 @@ def test_R_15_a_publication_of_today_found_after_lost_state_counts(world):
     {"id": 1, "url": ""},
     {"id": 1, "url": "https://dev.to/a/1", "published": False},
     {"id": 1, "url": "https://dev.to/a/1", "published_at": None},
+    {"id": 1, "url": "https://dev.to/a/1"},
+    {"id": 1, "url": "https://dev.to/a/1", "published_at": "soon"},
 ])
 def test_R_11_an_answer_without_a_publication_is_not_a_pass(world, answer):
     world.add()

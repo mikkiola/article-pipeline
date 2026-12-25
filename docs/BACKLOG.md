@@ -3979,3 +3979,26 @@ reading is the evidence; none was reproduced against a real service.
 
 **Source.** Report of the internal reviewer in the working session,
 2026-12-25. The report is not tracked in the repository.
+
+### [B-094] P3 — Findings of the second external review of M10 Sprint 3, accepted as MEDIUM
+
+Found: 2026-12-25, range `bbad44f..5db72ef`. The reviewer graded four findings
+HIGH and one MEDIUM. One HIGH (a DEV answer without a publication time counted
+as success) is fixed. On 2026-12-25 the Owner accepted the other three HIGH as
+MEDIUM and decided not to fix them or the MEDIUM finding: none has a realistic
+path that stops the goal.
+
+- [ ] R-15: two DEV articles whose canonical URLs differ only by a trailing
+      slash share one key in the listing, so the date of one is lost. The URLs
+      this pipeline builds have no trailing slash.
+- [ ] R-08: when the Registry record is written and the state file then is not,
+      the DEV article `id` is not stored. R-16 of the goal file also allows
+      removal in the DEV interface, without the `id`.
+- [ ] R-10: a failure to write only the `github_pages` state file also stops
+      GitHub Markdown for that run.
+- [ ] R-18: the "Cite as" check accepts a block that names the `content_id`
+      outside the citation position. Our renderer produces such a block only when
+      the Author title itself holds another `content_id` in parentheses.
+
+**Source.** Report of the external review in the project thread, 2026-12-25.
+The report is not tracked in the repository.
