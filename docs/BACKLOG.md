@@ -3915,7 +3915,7 @@ MEDIUM defects. The author reproduced them offline with `call_model` and the
 LinkedIn client simulated. The Owner decided on 2026-12-24 not to fix them in
 Sprint 2. Fixed after Sprint 2, with regression tests
 (`python3 -m pytest author cross_post linkedin_publisher -q`): every item marked
-done. Open: `date_published` and the rest of the short-string item.
+done. Open: the rest of the short-string item.
 
 - [ ] `cross_post/projection.py`: a commit text shorter than 12 characters or a
       file name shorter than 6 characters passes into the public projection
@@ -3928,9 +3928,11 @@ done. Open: `date_published` and the rest of the short-string item.
       numbers lose the sign of "-1" (requirement 61).
 - [x] The title check accepts the greeting "Good morning, everyone!"
       (requirement 61).
-- [ ] `date_published` of a reused package is the date of the failed first
+- [x] `date_published` of a reused package is the date of the failed first
       attempt, and `cite_as` shows it (requirement 59). Fix this with the
-      delivery step of Sprint 3, which holds the publication date.
+      delivery step of Sprint 3, which holds the publication date. Fixed in
+      `cross_post/deliver.py` (`publication_date`): the public material carries
+      the day of the LinkedIn publication, or the first delivery day.
 - [x] A stored package whose `agent_summary` is not an object ends the run with
       an uncaught error instead of a diagnostic. Nothing is published
       (`_secret_scan_stop` in `linkedin_publisher/daily_publish.py`).

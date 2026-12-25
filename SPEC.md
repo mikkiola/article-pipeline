@@ -1016,7 +1016,7 @@ end-to-end.
 - [ ] Adapters for DEV.to, GitHub Markdown and GitHub Pages, with simulated APIs (risk: high)
   verify: tests R_06 to R_11, R_14, R_15, R_18
   done-when: requirements 63, 65 to 68, 71, 72 and 75 are MET by the reviewer from tool records
-  status: not started
+  status: written, not yet MET: `cross_post/deliver.py` with `cross_post/test_deliver.py` (`python3 -m pytest cross_post -q`: DEV and Pages simulated, a local bare Git repository as the public repository; no real run). Each channel gets at most one new publication per UTC day, newest material first, so a backlog is not sent in bulk. Packages with `origin` other than `known` are held. A material whose text holds `{{` or `{%` is held, because DEV and Jekyll run it as template code. The runtime workflow does not yet pass `CROSSPOST_AUTHOR`, `CROSSPOST_LICENSE`, `CROSSPOST_LICENSE_URL`, `CROSSPOST_PAGES_BASE_URL`, `CROSSPOST_AI_DISCLOSURE`, `CROSSPOST_PUBLIC_REPO_DIR`, `CROSSPOST_PUBLIC_REPO_WEB_URL` or `CROSSPOST_DEVTO_API_KEY` (Sprint 5); with a channel on and these absent, the step fails and writes nothing outside
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 4: M10 archive dry run, experiment kit and runbook
