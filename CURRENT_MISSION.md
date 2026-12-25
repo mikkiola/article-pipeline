@@ -17,10 +17,10 @@ experiment. Its requirements are in
 [docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md](docs/goals/article-pipeline-goal-agent-discoverability-v0.1.3.md).
 
 ## CURRENT STEP
-M10 Sprints 2 and 3 are written; the status lines under `## Milestones` of
-`SPEC.md` hold their state. Close the external review of Sprint 3, then start
-Sprint 4. Sprints for milestones M1 to M9 are not defined: `grep -n "^### Sprint"
-SPEC.md` lists the M10 sprints only.
+M10 Sprints 2 to 4 are written; the status lines under `## Milestones` of
+`SPEC.md` hold their state. Next is Sprint 5, where each step waits for the
+Owner's word. Sprints for milestones M1 to M9 are not defined: `grep -n
+"^### Sprint" SPEC.md` lists the M10 sprints only.
 
 ## DONE WHEN
 - Every milestone item of `SPEC.md` that no BLOCKERS entry holds back is MET
