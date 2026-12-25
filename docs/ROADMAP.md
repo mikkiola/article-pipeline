@@ -19,6 +19,10 @@ see `docs/adr/`.
 
 ## Current pointer
 
+- Delivery to DEV, GitHub Markdown and GitHub Pages is in code
+  (`cross_post/`, offline tests only: `python3 -m pytest cross_post -q`);
+  a real run is not verified. Its next sprint waits for the Owner (status lines under
+  `## Milestones` of `SPEC.md`).
 - Phase 2.5's causal question is resolved, partially confirmed (see
   Status table above) — Phase 3 is no longer blocked on it. The
   atom-tag-disambiguation P1 item found via the same experiment is a

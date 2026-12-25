@@ -12,7 +12,7 @@ Posts written from memory drift from what was actually done. This pipeline start
 
 ## What works today
 
-Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 2026-10-09 in that file) and the code layout. A line marked "not re-verified" was not run when this README was written.
+Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (state date 2026-10-09 in that file, later partial updates noted there) and the code layout. A line marked "not re-verified" was not run when this README was written.
 
 | Component | Directory | Status |
 |---|---|---|
@@ -21,6 +21,7 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (last updated 202
 | Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector. `strategy_layer/adapters/` holds one adapter, for Collector; a Brain adapter is not built (`docs/ARCHITECTURE.md`). Import boundary enforced in CI |
 | Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
 | LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real LinkedIn posts were published by manual runs on 2026-09-24 and a scheduled run on 2026-09-26, per `docs/ARCHITECTURE.md`. Later scheduled runs in the private runtime repository concluded `success`, but the posts and registry records there were not checked |
+| Delivery to DEV, GitHub Markdown and GitHub Pages | `cross_post/` | Code and offline tests only; a real run of any channel is not verified. The daily publish run stores a package for it before the LinkedIn post. Switches: [runbook](docs/runbook-agent-channels.md) |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
 | Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
 | Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled in GitHub when `docs/ARCHITECTURE.md` last checked (2026-10-08) |
@@ -73,6 +74,7 @@ The scheduled run is a GitHub Actions workflow in the private runtime repository
 python3 -m pytest strategy_layer -q
 python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
+python3 -m pytest cross_post -q
 ```
 
 The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need Python 3.14 and the dependencies in `pyproject.toml`, which is incomplete: `anthropic` and `requests` are imported during test collection but not listed, so install them separately. The hooks and some checks also need the ToolTempest files installed by the setup below.
