@@ -3960,3 +3960,25 @@ channels". The publisher wrote packages to `registry/output/packages/`.
 
 **Source.** The workflow file and the publisher code, read on 2026-12-24. No
 workflow run with this code was observed.
+
+### [B-093] P2 — Open findings of the review of M10 Sprint 3
+
+Found: 2026-12-25. The internal review of the delivery step (commit 384858a)
+reported no BLOCKER or HIGH finding and the MEDIUM findings below. The code
+reading is the evidence; none was reproduced against a real service.
+
+- [ ] The run report prints the `agent_failure_reason` text of a package, while
+      the `Report` docstring names reason codes only (`cross_post/deliver.py`,
+      `load_packages`).
+- [ ] The DEV listing walk does not check `published` or `url`. A listed article
+      without `url` blocks its material with a failure on every run.
+- [ ] After a lost POST response, a later day posts again when the DEV listing
+      does not show the article yet. Whether the listing can lag is unknown.
+- [ ] A failed push leaves a local commit in the public repository checkout. A
+      checkout that is kept between runs then stays behind. Sprint 5 wires the
+      checkout.
+- [ ] The procedure that removes a delivered material is not written
+      (requirement 73).
+
+**Source.** Report of the internal reviewer in the working session,
+2026-12-25. The report is not tracked in the repository.
