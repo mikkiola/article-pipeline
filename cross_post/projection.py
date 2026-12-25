@@ -24,6 +24,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from cross_post.package import NUMBER_RE  # noqa: E402
 from habr_draft import secret_scan  # noqa: E402
 
 WHITELIST = (
@@ -33,11 +34,12 @@ WHITELIST = (
 )
 
 _COMMIT_LINK_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/commit/[0-9a-f]{7,40}$")
-_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 
-# A commit text or file name shorter than this is not matched: such a string
-# (for example "fix", "a.py") occurs in ordinary prose and would block every
-# material. The limit is stated in the report of the sprint.
+# A commit text of at least MIN_COMMIT_TEXT_CHARS is matched anywhere; a shorter
+# one of two or more words is matched as whole words. A file name of at least
+# MIN_FILE_NAME_CHARS, or one with a dot or a slash, is matched as a whole word.
+# Not matched: a short one-word commit text ("fix", "wip") and a short name
+# without a dot or a slash, because ordinary prose holds the same words.
 MIN_COMMIT_TEXT_CHARS = 12
 MIN_FILE_NAME_CHARS = 6
 _CHECKED_TEXT_FIELDS = ("post", "title", "question", "claim", "limits")
@@ -88,7 +90,7 @@ def _checked_evidence(package: dict) -> dict:
     numbers = evidence.get("numbers", [])
     if any(not _COMMIT_LINK_RE.match(link) for link in commits):
         raise ProjectionError("evidence holds a link that is not a commit link")
-    post_numbers = set(_NUMBER_RE.findall(package["post"]))
+    post_numbers = set(NUMBER_RE.findall(package["post"]))
     if any(n not in post_numbers for n in numbers):
         raise ProjectionError("evidence holds a number that is not in the post")
     return {"commits": list(commits), "numbers": list(numbers)}
@@ -123,11 +125,13 @@ def check_public_values(package: dict) -> None:
                 raise ProjectionError(f"{field} holds a private repository name")
         for commit_text in terms["commit_texts"]:
             wanted = _normalize(commit_text)
-            if len(wanted) >= MIN_COMMIT_TEXT_CHARS and wanted in normalized:
+            long_enough = len(wanted) >= MIN_COMMIT_TEXT_CHARS and wanted in normalized
+            if long_enough or (" " in wanted and _contains_name(normalized, wanted)):
                 raise ProjectionError(f"{field} holds a verbatim commit text")
         for file_name in terms["file_names"]:
             wanted = _normalize(file_name)
-            if len(wanted) >= MIN_FILE_NAME_CHARS and _contains_name(normalized, wanted):
+            looks_like_a_file = len(wanted) >= MIN_FILE_NAME_CHARS or "." in wanted or "/" in wanted
+            if looks_like_a_file and _contains_name(normalized, wanted):
                 raise ProjectionError(f"{field} holds a file name of the source material")
 
 

@@ -3913,23 +3913,25 @@ Found: 2026-12-24. The second external review pass of the range
 `a9e3083..458c925` (commits before the fix of its HIGH findings) reported four
 MEDIUM defects. The author reproduced them offline with `call_model` and the
 LinkedIn client simulated. The Owner decided on 2026-12-24 not to fix them in
-Sprint 2.
+Sprint 2. Fixed after Sprint 2, with regression tests
+(`python3 -m pytest author cross_post linkedin_publisher -q`): every item marked
+done. Open: `date_published`.
 
-- [ ] `cross_post/projection.py`: a commit text shorter than 12 characters or a
+- [x] `cross_post/projection.py`: a commit text shorter than 12 characters or a
       file name shorter than 6 characters passes into the public projection
       (requirement 69).
-- [ ] `author/daily_linkedin_author.py` (`validate_agent_fields`) accepts
+- [x] `author/daily_linkedin_author.py` (`validate_agent_fields`) accepts
       "zero", "one", and ".5" as numbers that no fact holds, and the Evidence
       numbers lose the sign of "-1" (requirement 61).
-- [ ] The title check accepts the greeting "Good morning, everyone!"
+- [x] The title check accepts the greeting "Good morning, everyone!"
       (requirement 61).
 - [ ] `date_published` of a reused package is the date of the failed first
       attempt, and `cite_as` shows it (requirement 59). Fix this with the
       delivery step of Sprint 3, which holds the publication date.
-- [ ] A stored package whose `agent_summary` is not an object ends the run with
+- [x] A stored package whose `agent_summary` is not an object ends the run with
       an uncaught error instead of a diagnostic. Nothing is published
       (`_secret_scan_stop` in `linkedin_publisher/daily_publish.py`).
-- [ ] A stored package without `claim_id` is published, and the Registry record
+- [x] A stored package without `claim_id` is published, and the Registry record
       then fails. The text is the stored text.
 
 **Source.** Report of the external review in the project thread, 2026-12-24.

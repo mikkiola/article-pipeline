@@ -82,7 +82,8 @@ def test_R_12_a_scan_that_cannot_run_is_an_error_not_a_pass(tmp_path):
 def _projection_error(**overrides):
     response = dict(FACT_RESPONSE, **overrides.pop("response", {}))
     summary = dict(SUMMARY, **overrides.pop("summary", {}))
-    package = make_package(response=response, summary=summary, evidence={"commits": [], "numbers": []})
+    package = make_package(response=response, summary=summary, evidence={"commits": [], "numbers": []},
+                           **overrides)
     with pytest.raises(proj.ProjectionError) as caught:
         proj.build_projection(package, make_config())
     return str(caught.value)
@@ -136,3 +137,32 @@ def test_R_12_every_published_artifact_is_scanned_including_the_devto_body(monke
     with pytest.raises(proj.SecretFoundError) as caught:
         proj.scan_material(leaky)
     assert caught.value.findings == [{"artifact": "devto_body", "pattern_id": "github-token", "count": 1}]
+
+
+_SHORT_TERMS = {"private_repos": [], "commit_texts": ["bump deps", "wip", "fix: ci"],
+                "file_names": ["a.py", ".env", "src/x.js", "run"]}
+
+
+@pytest.mark.parametrize("text,kind", [
+    ("I edited a.py today.", "a file name of the source material"),
+    ("I rotated .env today.", "a file name of the source material"),
+    ("I wrote: bump deps.", "a verbatim commit text"),
+    ("The subject was fix: ci", "a verbatim commit text"),
+])
+def test_R_12_a_short_file_name_or_commit_text_refuses_the_projection(text, kind):
+    message = _projection_error(internal_terms=_SHORT_TERMS, response={"post": text})
+    assert message == f"post holds {kind}"
+
+
+def test_R_12_a_short_term_inside_ordinary_prose_passes():
+    text = "I run the data.py job. A wipe of the cache and a bump of dependencies."
+    package = make_package(response=dict(FACT_RESPONSE, post=text), internal_terms=_SHORT_TERMS,
+                           evidence={"commits": [], "numbers": []})
+    assert proj.build_projection(package, make_config())["post"] == text
+
+
+def test_R_12_a_number_with_a_sign_is_not_the_unsigned_number():
+    package = make_package(response=dict(FACT_RESPONSE, post="The balance went to -1 today."),
+                           evidence={"commits": [], "numbers": ["1"]})
+    with pytest.raises(proj.ProjectionError, match="number that is not in the post"):
+        proj.build_projection(package, make_config())

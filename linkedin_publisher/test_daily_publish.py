@@ -1370,3 +1370,21 @@ def test_R_13_a_stored_package_of_another_mode_stops_before_linkedin_with_a_diag
 
     assert mocks["publish_post"].call_count == 1
     assert "stored_package_mode_mismatch" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("change", [
+    {"agent_summary": "text"}, {"agent_summary": [1]}, {"claim_id": None}, {"claim_id": " "},
+    {"claim_id": 7},
+])
+def test_R_13_a_stored_package_with_a_broken_field_stops_before_linkedin(monkeypatch, tmp_path, capsys, change):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    mocks["publish_post"].side_effect = [RuntimeError("down"), _POST_URL]
+    assert daily_publish.main() == 1
+    path = _package_file(tmp_path)
+    stored = dict(json.loads(path.read_text(encoding="utf-8")), **change)
+    path.write_text(json.dumps(stored), encoding="utf-8")
+
+    assert daily_publish.main() == 1
+
+    assert mocks["publish_post"].call_count == 1
+    assert "stored_package_unusable" in capsys.readouterr().out

@@ -931,20 +931,28 @@ class AgentFieldError(ValueError):
         self.reason = reason
 
 
-_NUMBER_RE = re.compile(r"(?<![\w.,])[-+]?\d+(?:[.,]\d+)*")
+# The same pattern as cross_post.package.NUMBER_RE (a test compares the two).
+_NUMBER_RE = re.compile(r"(?<![\w.,])[-+]?(?:\d+(?:[.,]\d+)*|\.\d+)")
 _FIRST_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
-# Number words that stand for a quantity. "one" is left out on purpose: it is
-# also a pronoun ("no one"), and a check on it would reject ordinary text.
+# Number words that stand for a quantity. "one" is also a pronoun, so it has its
+# own pattern that skips the pronoun uses ("no one", "one of", "one-off").
 _NUMBER_WORDS = {
-    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "zero": 0, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
     "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
     "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
     "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "million": 1000000,
 }
 _NUMBER_WORD_RE = re.compile(r"\b(" + "|".join(_NUMBER_WORDS) + r")\b", re.IGNORECASE)
-_TITLE_GREETING_RE = re.compile(r"\b(?:hi|hello|hey)\b", re.IGNORECASE)
+_ONE_AS_COUNT_RE = re.compile(
+    r"(?<![\w-])(?<!\bno )(?<!\bthe )(?<!\bthis )(?<!\bthat )(?<!\bwhich )(?<!\beach )"
+    r"(?<!\bevery )(?<!\bany )one(?![\w-])(?!\s+(?:of|another)\b)",
+    re.IGNORECASE,
+)
+_TITLE_GREETING_RE = re.compile(
+    r"\b(?:hi|hello|hey|greetings|good\s+(?:morning|afternoon|evening))\b", re.IGNORECASE
+)
 _TITLE_THIRD_PERSON_RE = re.compile(
     r"\b(?:the|this)\s+(?:author|owner|maintainer|developer|engineer|team|writer|user)(?:['’]s)?\b"
     r"|\b(?:he|she|his|her)\b",
@@ -956,6 +964,8 @@ def _numbers_outside(text: str, allowed: set[str]) -> bool:
     """True when `text` holds a digit number (sign kept) or a number word whose
     value is not in `allowed`."""
     if set(_NUMBER_RE.findall(text)) - allowed:
+        return True
+    if "1" not in allowed and _ONE_AS_COUNT_RE.search(text):
         return True
     return any(
         str(_NUMBER_WORDS[word.lower()]) not in allowed for word in _NUMBER_WORD_RE.findall(text)

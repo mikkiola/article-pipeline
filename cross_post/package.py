@@ -22,6 +22,9 @@ from pathlib import Path
 PACKAGE_DIR_NAME = "packages"
 SCHEMA_VERSION = 1
 GITHUB_OWNER = "mikkiola"
+# A number as written, sign and leading dot kept. The same pattern as the agent
+# field check of the Author (a test compares the two).
+NUMBER_RE = re.compile(r"(?<![\w.,])[-+]?(?:\d+(?:[.,]\d+)*|\.\d+)")
 
 # Compared with the Registry writer's rule: a retry regenerates these two
 # timestamps for the same event, so they do not count as different content.
@@ -113,7 +116,7 @@ def build_evidence(
     else:
         links = [f"https://github.com/{GITHUB_OWNER}/{repo}/commit/{sha}" for sha in commit_shas]
     numbers = (
-        sorted(set(re.findall(r"\d+(?:[.,]\d+)*", post)) & allowed_numbers)
+        sorted(set(NUMBER_RE.findall(post)) & allowed_numbers)
         if mode == "fact"
         else []
     )
@@ -185,10 +188,17 @@ def response_from_package(package: dict) -> dict:
     """Rebuilds the Author response of a stored package, so a retry after a
     failed LinkedIn publication reuses the stored text and makes no model
     call (SPEC.md requirement 70: the channels carry one text). Raises
-    PackageError when the package lacks what the response needs."""
+    PackageError when the package lacks what the response or the Registry
+    record of the retry needs."""
     mode = package.get("mode")
     if mode not in ("fact", "idea_fallback"):
         raise PackageError(f"stored package has unknown mode {mode!r}")
+    summary = package.get("agent_summary")
+    if summary is not None and not isinstance(summary, dict):
+        raise PackageError("stored package holds an agent_summary that is not an object")
+    claim_id = package.get("claim_id")
+    if not isinstance(claim_id, str) or is_placeholder(claim_id):
+        raise PackageError("stored package holds no claim_id")
     fields = _FACT_FIELDS if mode == "fact" else _IDEA_FALLBACK_FIELDS
     response = {"post": package.get("post")}
     for field in fields:

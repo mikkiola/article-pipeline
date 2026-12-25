@@ -200,3 +200,33 @@ def test_R_04_greeting_and_third_person_titles_fall_back(bad_title):
 def test_R_04_a_hyphenated_date_or_range_is_not_a_signed_number():
     found = author_llm._NUMBER_RE.findall("2026-12-18 and 3-5 files, -1 left")
     assert found == ["2026", "12", "18", "3", "5", "-1"]
+
+
+@pytest.mark.parametrize("claim", ["It has zero users.", "It could save one hour.", "It could save .5 hours."])
+def test_R_04_zero_one_and_a_leading_dot_number_are_checked(claim):
+    response = _fact_response(claim=claim, claim_status="hypothesis", title="Collector could feed notes",
+                              question="Who needs it?", limits="No user asked.")
+    with pytest.raises(author_llm.AgentFieldError) as caught:
+        _validate(response, "idea_fallback", SAMPLE_IDEA_FALLBACK_DAILY_BRIEF)
+    assert caught.value.reason == "claim_number_not_in_facts"
+
+
+@pytest.mark.parametrize("claim", [
+    "No one asked for it.", "It could replace one of the steps.", "The one question is who reads it.",
+    "Each one could be checked.", "Someone could read it.", "A one-off idea.",
+])
+def test_R_04_one_as_a_pronoun_is_not_a_number(claim):
+    response = _fact_response(claim=claim, claim_status="hypothesis", title="Collector could feed notes",
+                              question="Who needs it?", limits="No user asked.")
+    assert _validate(response, "idea_fallback", SAMPLE_IDEA_FALLBACK_DAILY_BRIEF)
+
+
+@pytest.mark.parametrize("bad_title", ["Good morning, everyone!", "Greetings from the pilot", "good evening"])
+def test_R_04_a_greeting_phrase_title_falls_back(bad_title):
+    assert _validate(_fact_response(title=bad_title))["title"] == "I moved the pilot to a manifest."
+
+
+def test_R_04_the_evidence_numbers_are_read_like_the_agent_field_numbers():
+    from cross_post import package as pkg
+
+    assert pkg.NUMBER_RE.pattern == author_llm._NUMBER_RE.pattern

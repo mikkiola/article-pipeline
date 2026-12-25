@@ -143,3 +143,9 @@ def test_R_13_a_stored_package_gives_back_the_response_of_its_run():
     assert response["selected_cluster"] == "article-pipeline"
     with pytest.raises(pkg.PackageError):
         pkg.response_from_package(dict(make_package(), post=""))
+
+
+def test_R_02_evidence_keeps_the_sign_of_a_number():
+    evidence = pkg.build_evidence(post="The balance went to -1 and .5 today.", mode="fact", repo=None,
+                                  commit_shas=[], allowed_numbers={"1", "5"}, is_public=lambda repo: True)
+    assert evidence["numbers"] == []
