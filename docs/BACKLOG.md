@@ -3974,8 +3974,8 @@ reading is the evidence; none was reproduced against a real service.
 - [ ] A failed push leaves a local commit in the public repository checkout. A
       checkout that is kept between runs then stays behind. Sprint 5 wires the
       checkout.
-- [ ] The procedure that removes a delivered material is not written
-      (requirement 73).
+- [x] The procedure that removes a delivered material is not written
+      (requirement 73). Written: `docs/runbook-agent-channels.md`.
 
 **Source.** Report of the internal reviewer in the working session,
 2026-12-25. The report is not tracked in the repository.

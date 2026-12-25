@@ -1023,7 +1023,7 @@ end-to-end.
 - [ ] Archive dry run, experiment templates and the runbook (risk: low)
   verify: `python3 cross_post/archive.py --dry-run`; the Owner reads the templates and the runbook
   done-when: requirements 73, 74, 76 and 77 are MET or PARTIALLY MET with the missing evidence named
-  status: not started
+  status: written, not yet MET: `cross_post/archive.py --dry-run --repo PATH_TO_REGISTRY_DATA_CHECKOUT` (on 2026-12-25, over a copy of `registry-data`: 36 pairs, one package built, nothing written; the archive package is not checked by the live package builder, which needs fields the history does not hold) and `docs/runbook-agent-channels.md`. Requirement 76: the runtime workflow gives Collector the repositories article-pipeline, collector, tooltempest, radar, archi-kg and brain; `engineering-knowledge` is not among them; the Owner confirms. Requirement 77: the templates are a draft outside the repository, for the private runtime store; no session record exists
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 5: M10 Owner-gated acceptance

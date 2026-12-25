@@ -605,3 +605,19 @@ def test_R_15_an_unreadable_dev_state_of_another_material_makes_no_post(world):
     report = world.run(switches=("CROSSPOST_DEVTO_ENABLED",))
 
     assert not world.http.posts and report.exit_code == 1
+
+
+@pytest.mark.parametrize("switch", ALL)
+def test_R_16_switching_a_channel_off_stops_its_writes(world, switch):
+    world.add()
+    world.run(switches=[name for name in ALL if name != switch])
+
+    channel = {name: channel for channel, name in deliver.SWITCHES.items()}[switch]
+    assert world.state(channel) is None
+    assert world.record(f"{channel.replace('_', '-')}-2026-12-18") is None
+
+
+def test_R_16_the_github_files_are_public_while_either_github_channel_is_on(world):
+    world.add()
+    world.run(switches=("CROSSPOST_GITHUB_PAGES_ENABLED",))
+    assert world.remote_files() == [f"materials/{NEW}.json", f"materials/{NEW}.md"]
