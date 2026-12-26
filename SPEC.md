@@ -72,7 +72,7 @@ pre-spec check):**
 No new language/runtime: Python, matching every existing component
 (`author/`, `strategy_layer/`, `evidence_package/`). New external
 integrations, each net-new to this repo's own code (verified by direct
-grep — none exist here today):
+grep — none existed when this SPEC was written):
 
 - **LinkedIn API** — `w_member_social` scope, Share on LinkedIn product
   (self-serve, no partner review per ADR-0049's research).
@@ -789,8 +789,8 @@ nothing to the goal file.
 72. **DEV daily limit (R-15).** No design decision.
 73. **Switches and removal (R-16).** A runbook documents the removal
    procedure. No removal tool is built.
-74. **Archive dry run (R-17).** `cross_post/archive.py --dry-run` rebuilds
-   one package from the `registry-data` history, with no model call and
+74. **Archive dry run (R-17).** `cross_post/archive.py --dry-run
+   --repo PATH_TO_REGISTRY_DATA_CHECKOUT` rebuilds one package from the `registry-data` history, with no model call and
    no external write.
 75. **Public URLs (R-18).** A GitHub Pages record is `confirmed` only when
    a GET of the page returns 200 and the body contains the material's
@@ -929,14 +929,14 @@ end-to-end.
 - [ ] Registry schema + writer, gate-metadata fields included from day one
   verify: real Registry write from a real (even bootstrap-gated) M2 run
   done-when: one real publication record exists with all required fields
-  status: not started
+  status: done-when met: the record `output/linkedin-2026-09-26.json` on the `registry-data` branch of `article-pipeline-runtime` holds all ten fields of `PublicationRecord` (`gh api`, read 2026-12-26)
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### M2: LinkedIn Auto-Publish (bootstrap-gated)
 - [ ] Bootstrap gate wiring (reuse `pre_filter.py`, `gate_policy=bootstrap`), LinkedIn API publish, token-expiry alert, `SAFETY_PAUSE` circuit breaker
   verify: one real, fully automatic LinkedIn post on real data, no manual step
   done-when: Registry shows one real `gate_policy=bootstrap`/`gate_status=pass` record with a live LinkedIn URL
-  status: not started
+  status: done-when met by the same record as M1. The `SAFETY_PAUSE` trigger and proactive token-expiry alerting are not built (`docs/ARCHITECTURE.md`)
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### M3: Owner Verdict Capture (LinkedIn)
@@ -1016,7 +1016,7 @@ end-to-end.
 - [ ] Adapters for DEV.to, GitHub Markdown and GitHub Pages, with simulated APIs (risk: high)
   verify: tests R_06 to R_11, R_14, R_15, R_18
   done-when: requirements 63, 65 to 68, 71, 72 and 75 are MET by the reviewer from tool records
-  status: written, not yet MET: `cross_post/deliver.py` with `cross_post/test_deliver.py` (`python3 -m pytest cross_post -q`: DEV and Pages simulated, a local bare Git repository as the public repository; no real run). DEV gets at most one publication per UTC day, newest material first; the GitHub channels get every pending material. A page is confirmed by the `content_id` in its Cite as block, and a DEV article only when it is published and carries its publication time. Two external review passes ran; the Owner accepted the remaining findings as MEDIUM on 2026-12-25 (BACKLOG B-094). Packages with `origin` other than `known` are held. A material whose text holds `{{` or `{%` is held, because DEV and Jekyll run it as template code. The runtime workflow does not yet pass `CROSSPOST_AUTHOR`, `CROSSPOST_LICENSE`, `CROSSPOST_LICENSE_URL`, `CROSSPOST_PAGES_BASE_URL`, `CROSSPOST_AI_DISCLOSURE`, `CROSSPOST_PUBLIC_REPO_DIR`, `CROSSPOST_PUBLIC_REPO_WEB_URL` or `CROSSPOST_DEVTO_API_KEY` (Sprint 5); with a channel on and these absent, the step fails and writes nothing outside
+  status: written, not yet MET: `cross_post/deliver.py` with `cross_post/test_deliver.py` (`python3 -m pytest cross_post -q`: DEV and Pages simulated, a local bare Git repository as the public repository; no real run). DEV gets at most one publication per UTC day, newest material first; the GitHub channels get every pending material. A page is confirmed by the `content_id` in its Cite as block, and a DEV article only when it is not marked unpublished and carries a `published_at` that reads as a date or a time (a date without a time passes, BACKLOG B-093). Two external review passes ran; the Owner accepted the remaining findings as MEDIUM on 2026-12-25 (BACKLOG B-094). Packages with `origin` other than `known` are held. A material whose text holds `{{` or `{%` is held, because DEV and Jekyll run it as template code. The runtime workflow does not yet pass `CROSSPOST_AUTHOR`, `CROSSPOST_LICENSE`, `CROSSPOST_LICENSE_URL`, `CROSSPOST_PAGES_BASE_URL`, `CROSSPOST_AI_DISCLOSURE`, `CROSSPOST_PUBLIC_REPO_DIR`, `CROSSPOST_PUBLIC_REPO_WEB_URL` or `CROSSPOST_DEVTO_API_KEY` (Sprint 5); with a channel on and these absent, the step fails and writes nothing outside
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
 
 ### Sprint 4: M10 archive dry run, experiment kit and runbook

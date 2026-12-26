@@ -30,9 +30,8 @@ pre-merge review gate for `docs/BACKLOG.md` and `docs/ROADMAP.md`.
 
 ### Current status: process expectation, not yet enforced
 
-This project's automated pre-commit/pre-push checks do not currently
-verify that a PR includes the doc updates it needs (confirmed during
-this project's 2026-08-19 session; see `docs/BACKLOG.md`). Until that
-gap is closed, following this requirement is a process expectation,
-not something the tooling will catch for you — please check it
-yourself before opening a PR.
+The pre-push check only warns when a component changes without a document
+update (`scripts/check-doc-pairing.sh`). For a change of code files, the DocOps
+check also requires an impact report (`docs/tooltempest/universal-rules.md`,
+RV-2). Neither check shows that the right documents are updated. Check that
+yourself before you open a PR.

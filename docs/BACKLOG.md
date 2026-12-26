@@ -2016,7 +2016,7 @@ entry's scope.
 
 **Source.** Routine state check, 2026-08-25.
 
-### [B-049] P3 — article-pipeline is behind ToolTempest's latest commit
+### [B-049] P3 — article-pipeline is behind ToolTempest's latest commit — RESOLVED
 
 Found: 2026-08-27, during commit `f9d51d0`'s push. The pre-push hook
 warned: "article-pipeline is behind ToolTempest. Pinned: 622e326,
@@ -3298,6 +3298,10 @@ independent reason to track them apart from this entry's own gap or from each ot
       secrets) are not resolved by fixing this entry's own gap alone and need their own
       attention regardless of which generator-entry-point option is chosen.
 
+Updated 2026-12-26: `habr_draft/run_habr_draft.py` is a draft generation entry
+point. It does not run as shipped (`paid_calls_enabled` is false in
+`habr_draft/acceptance_config.json`).
+
 **Source.** Canon-only investigation (SPEC.md, ROADMAP.md, BACKLOG.md, ADR-0043/0045/0046/
 0050), 2026-10-01, following the M4 implementation pass that built `habr_edit_capture/`
 (commits `57021bb`, `964c390`, `4bf4b71`, `abe480b`) and found `telegram_send.py` had nothing
@@ -3831,6 +3835,9 @@ Found: 2026-11-05, during `[B-080]` verification. Recorded only; no work is star
 - **Effect:** a change to `.github/scripts/reconcile.py` is not tested by CI before merge.
 
 - [ ] Deferred — P3, no fix is scoped.
+
+Updated 2026-12-26: both test files are absent from the tree
+(`git ls-files '*test*reconcile*'` prints nothing).
 
 **Source.** Found during `[B-080]` verification on 2026-11-05. No external AI contributed.
 

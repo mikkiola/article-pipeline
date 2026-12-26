@@ -2,7 +2,7 @@
 
 Применяется Claude Code вручную на шаге "прочитать атом → сформировать
 Claim/no_claim" (SPEC.md, Functional Requirements п.3). Возник по итогам
-ручной проверки первого пилота (`pilot_run_20260811T115831.json`,
+ручной проверки первого пилота (`claim_extraction/output/pilot_log_20260811T115831_redacted.json`,
 2026-08-11) — три системные ошибки извлечения, не инфраструктуры. См.
 память `ap-architectural-decisions` (D-013 reversal condition) и
 `feedback-explicit-forks`.

@@ -23,11 +23,11 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (state date 2026-
 | LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real LinkedIn posts were published by manual runs on 2026-09-24 and a scheduled run on 2026-09-26, per `docs/ARCHITECTURE.md`. Later scheduled runs in the private runtime repository concluded `success`, but the posts and registry records there were not checked |
 | Delivery to DEV, GitHub Markdown and GitHub Pages | `cross_post/` | Code and offline tests only; a real run of any channel is not verified. The daily publish run stores a package for it before the LinkedIn post; a failed package write is reported and does not stop the post, but a stored package that cannot be used or holds other content stops the run before LinkedIn. Switches: [runbook](docs/runbook-agent-channels.md) |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
-| Habr draft run | `habr_draft/` | Code exists; not listed in `docs/ARCHITECTURE.md`. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
-| Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was disabled in GitHub when `docs/ARCHITECTURE.md` last checked (2026-10-08) |
+| Habr draft run | `habr_draft/` | Code exists. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
+| Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was removed from the tree on 2026-12-09 |
 | Quality gate, platform adapter, experiment log | `quality_gate/`, `platform_adapter/`, `experiment_log/` | **Not started** (placeholder directories only) |
 
-Test counts in `docs/ARCHITECTURE.md` were measured in October 2026 and are not re-verified here.
+Test counts are in `docs/ARCHITECTURE.md`.
 
 ## Input, command, output
 
@@ -77,7 +77,7 @@ python3 -m pytest linkedin_publisher publication_registry -q
 python3 -m pytest cross_post -q
 ```
 
-The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need Python 3.14 and the dependencies in `pyproject.toml`, which is incomplete: `anthropic` and `requests` are imported during test collection but not listed, so install them separately. The hooks and some checks also need the ToolTempest files installed by the setup below.
+The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need Python 3.14 and the dependencies in `pyproject.toml`, including the `dev` extra. The hooks and some checks also need the ToolTempest files installed by the setup below.
 
 Atom Selector and `graph_reader.py` are vendored copies of `brain.git` code; migrating them to one source is `[B-002]` in `docs/BACKLOG.md`.
 

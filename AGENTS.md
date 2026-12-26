@@ -45,7 +45,7 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 
 ## Known gaps
 
-- `docs/ARCHITECTURE.md` lags the code (for example `habr_draft/` is not listed). Verify against the code before quoting it.
+- `docs/ARCHITECTURE.md` can lag the code. Verify against the code before quoting it.
 - Tests were not run in the session that wrote this file; treat counts as unverified until you run them.
 - Strategy layer has only a Collector adapter; Brain notes enter through `claim_extraction/`. Do not describe other input sources as working.
 - Scheduled runs happen through GitHub Actions in the private runtime repository. CLI entry points also exist (`linkedin_publisher/daily_publish.py`, `author/daily_linkedin_author.py`); a local end-to-end run was not verified.
