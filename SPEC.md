@@ -1021,7 +1021,7 @@ end-to-end.
 
 ### Sprint 4: M10 archive dry run, experiment kit and runbook
 - [ ] Archive dry run, experiment templates and the runbook (risk: low)
-  verify: `python3 cross_post/archive.py --dry-run`; the Owner reads the templates and the runbook
+  verify: `python3 cross_post/archive.py --dry-run --repo PATH_TO_REGISTRY_DATA_CHECKOUT`; the Owner reads the templates and the runbook
   done-when: requirements 73, 74, 76 and 77 are MET or PARTIALLY MET with the missing evidence named
   status: written, not yet MET: `cross_post/archive.py --dry-run --repo PATH_TO_REGISTRY_DATA_CHECKOUT` (on 2026-12-25, over a copy of `registry-data`: 36 pairs, one package built, nothing written; the archive package is not checked by the live package builder, which needs fields the history does not hold) and `docs/runbook-agent-channels.md`. Requirement 76: the runtime workflow gives Collector the repositories article-pipeline, collector, tooltempest, radar, archi-kg and brain; `engineering-knowledge` is not among them; the Owner confirms. Requirement 77: the templates are a draft outside the repository, for the private runtime store; no session record exists
   drift: goal 0.0, constraint 0.0, scope 0.0, combined 0.0
@@ -1059,7 +1059,7 @@ source.
 | 71 (R-14) | tests R_14; the Owner sees the real article | `ai_disclosure_level` is `fully_autonomous`; disclosure line present |
 | 72 (R-15) | tests R_15 | second DEV publication in a day refused; new before archive |
 | 73 (R-16) | tests R_16; the Owner reads the runbook | switch off stops a channel; removal procedure documented |
-| 74 (R-17) | `python3 cross_post/archive.py --dry-run` | one package rebuilt; zero model calls; zero external writes |
+| 74 (R-17) | `python3 cross_post/archive.py --dry-run --repo PATH_TO_REGISTRY_DATA_CHECKOUT` | one package rebuilt; zero model calls; zero external writes |
 | 75 (R-18) | tests R_18; the Owner opens the URLs | 200 with the expected `content_id`; URLs open without sign-in |
 | 76 (R-19) | read of the Collector source configuration, whose file the executor names in the plan | the repository `engineering-knowledge` is absent; the Owner confirms |
 | 77 (R-20) | session records on days 1, 3 and 7; the Owner | three fields recorded per session; control session before the first publication |

@@ -3974,6 +3974,11 @@ reading is the evidence; none was reproduced against a real service.
 - [ ] A failed push leaves a local commit in the public repository checkout. A
       checkout that is kept between runs then stays behind. Sprint 5 wires the
       checkout.
+- [ ] A DEV `published_at` that holds a date and no time passes as a
+      publication time and is stored as 00:00 (`cross_post/deliver.py`,
+      `_is_publication`; external review of 2026-12-26). Forem's views return
+      `published_at` for a created and a listed article; its format in a live
+      answer is not verified.
 - [x] The procedure that removes a delivered material is not written
       (requirement 73). Written: `docs/runbook-agent-channels.md`.
 
