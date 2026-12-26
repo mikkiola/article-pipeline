@@ -1557,7 +1557,7 @@ if __name__ == "__main__":
         test_raw_control_characters_do_not_bypass_required_key_validation,
         test_call_model_skips_leading_thinking_block_and_extracts_text_block,
         test_call_model_raises_clear_error_when_no_text_block_present,
-        test_call_model_disables_thinking_and_logs_stop_reason,
+        test_call_model_sends_low_effort_and_logs_stop_reason,
         test_call_model_defaults_leave_the_linkedin_request_unchanged,
         test_call_model_accepts_the_keyword_parameters_the_habr_path_passes,
         test_call_model_reads_the_api_key_from_the_named_variable_only,
