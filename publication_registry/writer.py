@@ -59,7 +59,7 @@ class PublicationRegistryConflictError(RuntimeError):
     direct check. This is the registry-write-level stand-in for that
     concept, named per this project's existing <Domain>Error(RuntimeError)
     convention (evidence_package.SearchBackendError,
-    evidence_package.SearchBudgetError, author.AuthorLLMError).
+    author.AuthorLLMError).
     """
 
 
