@@ -36,7 +36,7 @@ Test counts are in `docs/ARCHITECTURE.md`.
 | Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
 | Command | `python3 linkedin_publisher/daily_publish.py [--daily-brief-path FILE]` reads the Collector brief, runs the integrity gate, generates one post and publishes it. The generator it uses, `python3 author/daily_linkedin_author.py <DailyBrief-shaped JSON>`, takes a prepared file from a Strategy Layer run and does not read Collector's file directly; each script accepts `--help` |
 | Output | A post with the source facts it cites; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
-| Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API), LinkedIn credentials for publishing |
+| Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API) and for the repository visibility check, LinkedIn credentials for publishing |
 
 Command lines above were read from the code, not run for this README.
 
