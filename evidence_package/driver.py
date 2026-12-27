@@ -73,30 +73,10 @@ def build_search_query(claim: dict) -> str:
     return query
 
 
-# Pilot extension (flagged, not part of SPEC.md's search_query formula —
-# same "flag it as an addition" treatment as D-024): lookup table of
-# hand-translated RU->EN search queries (D-015 — no translation
-# API/vendor added). Keyed by the exact Russian text build_search_query()
-# produces, so a missing entry fails loudly via KeyError instead of
-# silently searching the wrong text. The table is empty: its pilot
-# entries were removed from the tracked tree on 2026-12-09.
-QUERY_TRANSLATIONS_RU_EN: dict[str, str] = {}
-
-
-def translate_query(text: str) -> str:
-    """English translation of a Russian search_query (pilot extension,
-    not part of SPEC.md's search_query formula). Looks up a hand-
-    translated table instead of calling a translation API/vendor.
-    Raises KeyError if `text` hasn't been translated yet.
-    """
-    return QUERY_TRANSLATIONS_RU_EN[text]
-
-
 def run_searches(
     claims: list[dict],
     search_fn=linkup_search,
     max_requests_per_run: int = MAX_REQUESTS_PER_RUN,
-    use_translation: bool = False,
 ) -> tuple[list[dict], dict]:
     """Run one search attempt per Claim under the run-wide budget.
 
@@ -104,12 +84,6 @@ def run_searches(
     Claim with `status` left as None when a search succeeded (awaiting
     M4's interactive assessment), or preset to "unverifiable" /
     "pending" for the two automatic outcomes SPEC.md defines.
-
-    use_translation: pilot extension (not in SPEC.md), default False —
-    existing callers are unaffected. When True, search_fn() is called
-    with the English translation of the query instead of the Russian
-    original, and each record additionally carries `search_query_en`.
-    `search_query` itself always stays the Russian original, unchanged.
     """
     records = []
     events = []
@@ -119,8 +93,6 @@ def run_searches(
     for claim in claims:
         claim_id = claim["claim_id"]
         query = build_search_query(claim)
-        query_en = translate_query(query) if use_translation else None
-        api_query = query_en if use_translation else query
 
         if requests_used_total >= max_requests_per_run:
             budget_exhausted = True
@@ -133,14 +105,12 @@ def run_searches(
                 "note": None,
                 "searched_at": None,
             }
-            if use_translation:
-                record["search_query_en"] = query_en
             records.append(record)
             continue
 
         searched_at = datetime.now(timezone.utc).astimezone().isoformat()
         try:
-            results = search_fn(api_query)
+            results = search_fn(query)
         except Exception as exc:
             # Broad catch is deliberate here: this is the external network
             # boundary SPEC.md requires resilience against ("любая сетевая
@@ -163,8 +133,6 @@ def run_searches(
                 "note": f"Сетевая ошибка/таймаут Linkup: {error_text}",
                 "searched_at": searched_at,
             }
-            if use_translation:
-                record["search_query_en"] = query_en
             records.append(record)
             continue
 
@@ -180,8 +148,6 @@ def run_searches(
             "note": None,
             "searched_at": searched_at,
         }
-        if use_translation:
-            record["search_query_en"] = query_en
         records.append(record)
 
     if budget_exhausted:

@@ -74,6 +74,11 @@ the score-based cascade logic into build_search_query()/run_searches(),
 is separate future implementation work — tracked in docs/BACKLOG.md.
 This ADR records the decision, not the implementation.
 
+Note, 2026-12-27: the `QUERY_TRANSLATIONS_RU_EN` table and the
+`use_translation` path named above were removed as unused code. The
+decision is unchanged; the implementation task has to add its own
+translation step.
+
 ## Confirmation & Revisit
 
 Not yet validated in production — informed by two prior experimental

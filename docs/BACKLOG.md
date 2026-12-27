@@ -76,8 +76,10 @@ No open items remain — the isolated D-025 causal-question experiment
       2) into build_search_query()/run_searches(). Not started.
       Control-query translation table landed in commit 672a8d4 — cascade
       logic and treatment-query coverage still not implemented. The
-      table's pilot entries were removed from the tree on 2026-12-09;
-      `QUERY_TRANSLATIONS_RU_EN` is now empty.
+      table's pilot entries were removed from the tree on 2026-12-09, and
+      the empty table, `translate_query()` and the `use_translation`
+      parameter were removed on 2026-12-27 as unused code. This task has
+      to add its own translation step.
 - [ ] [B-002] Migrate Atom Selector and `graph_reader.py` from vendored copies
       into this repo as the single source of truth (currently
       duplicated with `brain.git`). Confirm after migration that
