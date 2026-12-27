@@ -350,6 +350,22 @@ def _check_agent_fields(
         return None, f"agent_fields_check_error:{type(error).__name__}"
 
 
+def _delivery_refusal(package: dict | None) -> str | None:
+    """Why the public projection would refuse this material (SPEC.md
+    requirement 69), or None. Report only: it changes neither the package nor
+    the LinkedIn publication. The text names a field and a kind, never the
+    matched value."""
+    if package is None:
+        return "no_package"
+    try:
+        cross_post_projection.check_public_values(package)
+    except cross_post_projection.ProjectionError as error:
+        return str(error)
+    except Exception as error:  # noqa: BLE001 — reported by type, never stops the run
+        return f"check_error:{type(error).__name__}"
+    return None
+
+
 def _build_package(
     content_id: str,
     response: dict,
@@ -612,6 +628,7 @@ def run() -> RunResult:
         claim_id_error = error
 
     package_path = None
+    package = stored_package
     if stored_package is not None:
         agent_summary = stored_package.get("agent_summary")
         agent_failure_reason = stored_package.get("agent_failure_reason")
@@ -658,6 +675,7 @@ def run() -> RunResult:
         "agent_not_ready_materials": 0 if agent_summary is not None else 1,
         "agent_not_ready_reason": agent_failure_reason,
         "package": package_path,
+        "delivery_refusal": _delivery_refusal(package),
     }
 
     try:

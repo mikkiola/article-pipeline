@@ -1464,6 +1464,51 @@ def test_call_model_extra_parameters_are_keyword_only():
         pass
 
 
+def _gh_env_of_visibility_check(environ: dict) -> dict:
+    """Runs the visibility check under `environ` and returns the environment `gh` got."""
+    completed = mock.Mock(returncode=0, stdout='{"visibility": "PUBLIC"}', stderr="")
+    with mock.patch.dict(os.environ, environ, clear=True), \
+            mock.patch.object(author_llm.subprocess, "run", return_value=completed) as run:
+        assert author_llm._check_repo_visibility("article-pipeline") is True
+        env = run.call_args.kwargs.get("env")
+        return dict(os.environ) if env is None else env
+
+
+def test_check_repo_visibility_gives_gh_the_app_token_of_the_publish_step():
+    env = _gh_env_of_visibility_check({"PATH": "/bin", "GITHUB_APP_TOKEN": "app-token"})
+    assert env.get("GH_TOKEN") == "app-token"
+    assert env.get("PATH") == "/bin"
+
+
+def test_check_repo_visibility_keeps_a_token_that_gh_already_has():
+    env = _gh_env_of_visibility_check({"GH_TOKEN": "own", "GITHUB_APP_TOKEN": "app-token"})
+    assert env.get("GH_TOKEN") == "own"
+
+
+def test_check_repo_visibility_adds_no_token_without_an_app_token():
+    env = _gh_env_of_visibility_check({"PATH": "/bin"})
+    assert "GH_TOKEN" not in env
+
+
+def _fact_prompt_with_private_repos() -> str:
+    with mock.patch.object(author_llm, "_check_repo_visibility", return_value=False):
+        return " ".join(author_llm.build_prompt(SAMPLE_FACT_DAILY_BRIEF).split())
+
+
+def test_fact_prompt_opens_the_post_with_a_question_about_the_tension():
+    assert "Open the post with one question that states the tension" in _fact_prompt_with_private_repos()
+
+
+def test_fact_prompt_forbids_relative_day_words():
+    assert 'Never write "today", "yesterday"' in _fact_prompt_with_private_repos()
+
+
+def test_fact_prompt_forbids_copied_commit_text_and_file_names():
+    prompt = _fact_prompt_with_private_repos()
+    assert "Never copy a commit subject, stated reason or stated effect word for word" in prompt
+    assert "do not write a file name or path" in prompt
+
+
 def test_unknown_mode_raises_clear_error():
     try:
         author_llm.build_prompt({"mode": "silence", "total_diffstat": 0})
@@ -1564,6 +1609,12 @@ if __name__ == "__main__":
         test_call_model_missing_custom_key_variable_names_that_variable,
         test_call_model_fills_usage_sink_with_the_response_token_counts,
         test_call_model_extra_parameters_are_keyword_only,
+        test_check_repo_visibility_gives_gh_the_app_token_of_the_publish_step,
+        test_check_repo_visibility_keeps_a_token_that_gh_already_has,
+        test_check_repo_visibility_adds_no_token_without_an_app_token,
+        test_fact_prompt_opens_the_post_with_a_question_about_the_tension,
+        test_fact_prompt_forbids_relative_day_words,
+        test_fact_prompt_forbids_copied_commit_text_and_file_names,
         test_unknown_mode_raises_clear_error,
     ]
     failures = 0

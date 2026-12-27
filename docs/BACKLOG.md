@@ -4014,3 +4014,31 @@ path that stops the goal.
 
 **Source.** Report of the external review in the project thread, 2026-12-25.
 The report is not tracked in the repository.
+
+### [B-095] P1 — Stored packages of 2026-12-25 to 2026-12-27 cannot be delivered
+
+Found: 2026-12-27. Each of these packages in `packages/` on the runtime
+`registry-data` branch lists every repository as private, because the visibility
+check failed when the package was written (ADR-0080). `check_public_values`
+(`cross_post/projection.py`) refuses all three. With the correct list, the
+packages of 2026-12-25 and 2026-12-26 pass; the package of 2026-12-27 still
+repeats a commit text verbatim.
+
+- [ ] Owner: rewrite `internal_terms.private_repos` of the first two packages on
+      `registry-data`, or leave them undelivered. It is a write to the runtime
+      repository.
+
+**Source.** Run of `check_public_values` on the stored packages, project thread,
+2026-12-27.
+
+### [B-096] P3 — `date_event` of a package is the date of the brief, not of the work
+
+Found: 2026-12-27. Package `linkedin-2026-12-27` holds `date_event` 2026-12-27.
+The commits it describes are dated 2026-12-26 (`git log -1 --format=%cI 55ae155`).
+The daily brief holds a date and a `1.day` window, no date per commit.
+
+- [ ] Decide whether the public `date_event` needs the commit date. It needs
+      Collector to give the date per commit, in the collector repository.
+
+**Source.** Reading of the stored package and of `git log`, project thread,
+2026-12-27.

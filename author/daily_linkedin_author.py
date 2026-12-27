@@ -173,13 +173,22 @@ def _check_repo_visibility(repo_name: str) -> bool:
     mode — `gh` missing, an auth error, a non-zero exit, a timeout, an
     unparseable response — is treated as not-public, logged as a
     warning, and never raised: a visibility-check failure must not
-    block post generation."""
+    block post generation.
+
+    The scheduled publish step holds its GitHub App token in
+    `GITHUB_APP_TOKEN`, which `gh` does not read (ADR-0080): pass it as
+    `GH_TOKEN` to this call, unless `gh` already has a token."""
+    env = dict(os.environ)
+    app_token = env.get("GITHUB_APP_TOKEN")
+    if app_token and not (env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")):
+        env["GH_TOKEN"] = app_token
     try:
         result = subprocess.run(
             ["gh", "repo", "view", f"mikkiola/{repo_name}", "--json", "visibility"],
             capture_output=True,
             text=True,
             timeout=10,
+            env=env,
         )
         if result.returncode != 0:
             print(
@@ -528,7 +537,15 @@ person throughout: the person who did this work is "I"/"my", and the
 post never refers to that person in the third person — never "the
 author" or "the owner". The five reasoning fields below are not
 subject to this; only the published "post" is. Do not include a
-separate inversion or thought-experiment beat in the post. It must never present
+separate inversion or thought-experiment beat in the post. Open the post with
+one question that states the tension in plain words, before the FACT content
+(ADR-0081); the first sentence is never a count of commits or files. Never
+write "today", "yesterday", "this morning" or "this week" about the work: the
+post is published after the work was done, and the data does not say on which
+day each commit was made. Never copy a commit subject, stated reason or stated
+effect word for word: say it in different words, in the post and in every
+other published field. Name the change, but do not write a file name or path.
+It must never present
 the TENSION, DESIGN INSIGHT, or RELEVANT PROBLEM content as an
 established, confirmed, or planned fact, and it must never state or
 imply a historical reason for the actual commit(s) above. Include a

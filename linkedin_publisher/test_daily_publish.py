@@ -1241,6 +1241,26 @@ def test_R_05_a_placeholder_agent_field_makes_the_material_not_ready(monkeypatch
     assert package["agent_ready"] is False and package["agent_summary"] is None
 
 
+def test_R_12_a_post_the_public_projection_refuses_is_reported_and_still_published(monkeypatch, tmp_path, capsys):
+    mocks = _setup_main(monkeypatch, tmp_path)
+    # "fix a" is the fixture commit subject: the post repeats it verbatim.
+    mocks["call_model"].return_value = dict(_FIXTURE_RESPONSE, post="I changed one thing: fix a.")
+
+    assert daily_publish.main() == 0
+
+    mocks["publish_post"].assert_called_once()
+    out = capsys.readouterr().out
+    assert "delivery_refusal: post holds a verbatim commit text" in out
+
+
+def test_R_12_a_post_the_public_projection_accepts_reports_no_refusal(monkeypatch, tmp_path, capsys):
+    _setup_main(monkeypatch, tmp_path)
+
+    assert daily_publish.main() == 0
+
+    assert "delivery_refusal: None" in capsys.readouterr().out
+
+
 def test_R_02_package_keeps_the_event_date_apart_from_the_publication_date_and_the_internal_terms(
     monkeypatch, tmp_path
 ):
