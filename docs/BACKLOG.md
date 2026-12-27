@@ -69,17 +69,14 @@ No open items remain — the isolated D-025 causal-question experiment
 ### P1
 
 - [ ] [B-001] Implement the English-first cascading search decided in
-      ADR-0030: extend evidence_package/driver.py's
-      QUERY_TRANSLATIONS_RU_EN table to cover treatment-query text and
-      all future Claims (not just this pilot's 5), and wire the
-      score-based cascade (English first, Russian fallback if score <
-      2) into build_search_query()/run_searches(). Not started.
-      Control-query translation table landed in commit 672a8d4 — cascade
-      logic and treatment-query coverage still not implemented. The
-      table's pilot entries were removed from the tree on 2026-12-09, and
-      the empty table, `translate_query()` and the `use_translation`
-      parameter were removed on 2026-12-27 as unused code. This task has
-      to add its own translation step.
+      ADR-0030: add a translation step to evidence_package/driver.py
+      that covers treatment and control queries for all future Claims,
+      and wire the score-based cascade (English first, Russian fallback
+      if score < 2) into build_search_query()/run_searches(). Not
+      started. The pilot's hand-written translation table (commit
+      672a8d4) was emptied on 2026-12-09 and removed on 2026-12-27
+      together with `translate_query()` and the `use_translation`
+      parameter.
 - [ ] [B-002] Migrate Atom Selector and `graph_reader.py` from vendored copies
       into this repo as the single source of truth (currently
       duplicated with `brain.git`). Confirm after migration that
