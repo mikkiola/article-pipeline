@@ -52,6 +52,8 @@ Without a decision, a new thought or a usable post, the outcome stays
 - A quiet day costs one more model call of the same model.
 - Decisions of private repositories are part of the prompt. A project detail
   told in plain words passes the checks; only the prompt keeps it out.
+- Known limit: no code check catches a repeated thought; the prompt gets the
+  recent posts and keeps them apart.
 - Known limit: when the Registry write fails after a publish, a rerun of the
   same day can publish a second, different post, because no package pins the
   text.
