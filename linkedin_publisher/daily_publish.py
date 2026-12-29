@@ -178,6 +178,18 @@ def resolve_daily_brief_path(
     return root / "collector" / "data" / f"daily_brief_{date_token}.json"
 
 
+def repos_passing_the_gate(brief: dict) -> set[str]:
+    """The repositories of a brief whose records pass the adapter's integrity
+    check and pre_filter: the gate today's brief passes before the Author. The
+    quiet-day post applies it to the older briefs it reads (ADR-0083)."""
+    units = collector_adapter.adapt_daily_brief(brief)
+    included = {
+        result["claim_id"] for result in pre_filter.run_pre_filter(units)
+        if result["pre_filter_classification"] == "include"
+    }
+    return {unit.metadata["repo"] for unit in units if unit.unit_id in included}
+
+
 def build_content_id(date: str) -> str:
     """content_id = linkedin-{date} — caller-supplied, per
     docs/adr/0053-content-id-ownership-moves-to-caller.md, and stable
@@ -602,7 +614,7 @@ def run() -> RunResult:
         # ADR-0083: a day with automated commits only gets a post about one
         # decision of the last days, when there is a new thought to tell.
         decisions, repo_names, file_names = quiet_day_post.load_decisions(
-            Path(daily_brief_path).parent, daily_brief["date"]
+            Path(daily_brief_path).parent, daily_brief["date"], repos_passing_the_gate
         )
         quiet_post, quiet_reason, quiet_sha = quiet_day_post.generate(
             decisions, repo_names, file_names, identity_state.load_recent_posts(),

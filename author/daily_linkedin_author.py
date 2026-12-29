@@ -213,8 +213,11 @@ def _check_repo_visibility(repo_name: str) -> bool:
 def with_public_link(post: str, repo_name: str) -> str:
     """The post, ending with the repository link when the repository is public
     and the model left the link out."""
+    # Whole repository names of the links in the post; a final full stop is
+    # punctuation.
+    linked = {name.rstrip(".") for name in re.findall(r"https://github\.com/mikkiola/([\w.-]+)", post)}
     for link in _build_evidence_links([{"name": repo_name}]):
-        if not re.search(re.escape(link["url"]) + r"(?![\w-])", post):
+        if repo_name not in linked:
             return f"{post.rstrip()}\n\n{link['url']}"
     return post
 

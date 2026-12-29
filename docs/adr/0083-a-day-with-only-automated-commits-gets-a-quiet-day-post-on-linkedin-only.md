@@ -27,14 +27,15 @@ When the fact-mode response reports an automation-only day, the run makes one
 more model call with its own prompt (`author/quiet_day_post.py`):
 
 - the facts are the commits with a stated reason in the briefs of the last five
-  days;
+  days, of repositories whose records pass the same integrity gate as today's
+  brief;
 - the model tells one of them in general words, or says that there is no new
   thought;
 - a decision that already gave a post is not offered again
   (`quiet_decisions.json` in the Author state), and a copy of a recent post is
   rejected;
-- the run rejects a post with a link, a repository name, a file name, a
-  code-shaped identifier, six words in a row from a commit text, or a broken
+- the post is plain prose: the run rejects a link, a repository name, a file
+  name, a technical name, six words in a row from a commit text, or a broken
   voice rule;
 - the post goes to LinkedIn, with a pass record and the recent-posts state, and
   has no package, so no agent channel receives it (the Owner's exception to
@@ -53,10 +54,12 @@ Without a decision, a new thought or a usable post, the outcome stays
 ## Consequences
 
 - A quiet day costs one more model call of the same model.
-- Decisions of private repositories are part of the prompt. A project detail
-  told in plain words passes the checks; only the prompt keeps it out.
-- Known limit: the same thought, told in other words from another decision,
-  passes the checks; only the prompt keeps it out.
+- Decisions of private repositories are part of the prompt.
+- The code checks names, links, copied text and a reused decision. It cannot
+  check meaning: a project detail told in plain words, the same thought told in
+  other words and a platitude pass the checks; only the prompt keeps them out.
+  A second model call as a judge is not built: the experiment earns no money,
+  and the judge would be one more model opinion.
 - Known limit: when the Registry write fails after a publish, a rerun of the
   same day can publish a second, different post, because no package pins the
   text.

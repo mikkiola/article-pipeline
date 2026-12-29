@@ -25,11 +25,16 @@ def _response(post="Something runs every day and nobody reads it.", **over):
     return {"no_new_thought": False, "source_decision": "decision_01", "post": post, **over}
 
 
+def _all(brief):
+    """A gate that passes every repository of the brief."""
+    return {entry["repo"] for entry in brief.get("commit_messages", [])}
+
+
 def test_load_decisions_reads_the_day_and_the_four_days_before(tmp_path):
     for day, sha in ((29, "a"), (25, "b"), (24, "c")):
         _write_brief(tmp_path, f"2026-12-{day}", [_commit(sha, why=f"reason {day}")])
 
-    decisions, _, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29")
+    decisions, _, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29", _all)
 
     assert [d["why"] for d in decisions] == ["reason 29", "reason 25"]
 
@@ -38,7 +43,7 @@ def test_load_decisions_leaves_out_commits_without_a_reason_and_repeats(tmp_path
     _write_brief(tmp_path, "2026-12-29", [_commit("auto", why=None, repo="radar-vault"), _commit("a")])
     _write_brief(tmp_path, "2026-12-28", [_commit("a")])
 
-    decisions, names, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29")
+    decisions, names, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29", _all)
 
     assert [d["id"] for d in decisions] == ["decision_01"]
     assert names == {"radar", "radar-vault"}
@@ -48,7 +53,7 @@ def test_load_decisions_skips_a_brief_it_cannot_read(tmp_path):
     (tmp_path / "daily_brief_2026-12-29.json").write_text("{", encoding="utf-8")
     _write_brief(tmp_path, "2026-12-28", [_commit("a")])
 
-    decisions, _, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29")
+    decisions, _, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29", _all)
 
     assert len(decisions) == 1
 
@@ -112,7 +117,7 @@ def test_load_decisions_keeps_every_commit_without_a_sha_and_lists_the_files(tmp
         "commit_messages": [_commit(None, why="one"), _commit(None, why="two")],
     }), encoding="utf-8")
 
-    decisions, _, files = quiet_day_post.load_decisions(tmp_path, "2026-12-29")
+    decisions, _, files = quiet_day_post.load_decisions(tmp_path, "2026-12-29", _all)
 
     assert [d["why"] for d in decisions] == ["one", "two"]
     assert files == {"src/analyze.py", "analyze.py"}
@@ -173,3 +178,37 @@ def test_a_bare_domain_is_not_published(post):
     assert quiet_day_post.check_response(_response(post), _DECISIONS, _NAMES, set()) == (
         None, "post_holds_a_technical_name"
     )
+
+
+def test_commits_of_a_repository_that_fails_the_gate_are_not_told(tmp_path, capsys):
+    (tmp_path / "daily_brief_2026-12-29.json").write_text(json.dumps({
+        "per_repo": [{"name": "radar"}, {"name": "brain"}],
+        "commit_messages": [_commit("a", why="kept"), _commit("b", why="refused", repo="brain")],
+    }), encoding="utf-8")
+
+    decisions, names, _ = quiet_day_post.load_decisions(tmp_path, "2026-12-29", lambda brief: {"radar"})
+
+    assert [d["why"] for d in decisions] == ["kept"]
+    assert names == {"radar", "brain"}, "a refused repository is still a name the post may not hold"
+    assert "1 repository record(s)" in capsys.readouterr().out
+
+
+def test_a_brief_whose_gate_fails_gives_no_decision(tmp_path):
+    (tmp_path / "daily_brief_2026-12-29.json").write_text(
+        json.dumps({"commit_messages": [_commit("a")]}), encoding="utf-8"
+    )
+
+    def broken(brief):
+        raise KeyError("per_repo")
+
+    assert quiet_day_post.load_decisions(tmp_path, "2026-12-29", broken)[0] == []
+
+
+@pytest.mark.parametrize("post", ["I put it on x.com last week.", "It felt radar-like to me.", "Read src/analyze now."])
+def test_short_domains_compounds_and_paths_are_not_published(post):
+    assert quiet_day_post.check_response(_response(post), _DECISIONS, _NAMES, set())[0] is None
+
+
+def test_numbers_and_latin_abbreviations_are_plain_prose():
+    post = "It took 1.5 days, i.e. far too long, and it ran 24/7."
+    assert quiet_day_post.check_response(_response(post), _DECISIONS, _NAMES, set()) == (post, None)

@@ -13,8 +13,6 @@ import io
 import os
 from unittest import mock
 
-import pytest
-
 import daily_linkedin_author as author_llm
 
 SAMPLE_FACT_DAILY_BRIEF = {
@@ -1543,6 +1541,8 @@ def test_the_public_link_is_added_when_the_model_left_it_out():
         assert author_llm.with_public_link("Text.", "r") == "Text.\n\n" + url
         assert author_llm.with_public_link(f"Text.\n\n{url}", "r") == f"Text.\n\n{url}"
         assert author_llm.with_public_link(f"Text. {url}-vault", "r").endswith("\n\n" + url)
+        assert author_llm.with_public_link(f"Text. {url}.docs", "r").endswith("\n\n" + url)
+        assert author_llm.with_public_link(f"See {url}.", "r") == f"See {url}."
     with mock.patch.object(author_llm, "_check_repo_visibility", return_value=False):
         assert author_llm.with_public_link("Text.", "r") == "Text."
 

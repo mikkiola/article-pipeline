@@ -30,15 +30,21 @@ WINDOW_DAYS = 5
 COPIED_WORDS = 6
 
 _LINK_RE = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
-# The shape of a code identifier or a file: snake_case, name.ext, call(), a
-# path, or an inner capital (KeyError, runSearches).
-_IDENTIFIER_RE = re.compile(r"\w_\w|\b\w{2,}\.[A-Za-z]+\b|\w\(\)|\w{2,}/\w{2,}|\b\w*[a-z][A-Z]\w*")
+# The post is plain prose, so any shape of a technical name is refused: a dot
+# or a slash inside a word (a domain, a file, a path), snake_case, call() and an
+# inner capital (KeyError). The two Latin abbreviations are prose.
+_IDENTIFIER_RE = re.compile(r"\w_\w|[\w-]\.[A-Za-z]|[A-Za-z]/[A-Za-z]|\w\(\)|[a-z][A-Z]")
+_ABBREVIATION_RE = re.compile(r"\b(?:e\.g|i\.e)\.", re.IGNORECASE)
 _WORD_RE = re.compile(r"[\w']+")
 
 
-def load_decisions(brief_dir: Path, date: str) -> tuple[list[dict], set[str], set[str]]:
+def load_decisions(brief_dir: Path, date: str, usable_repos) -> tuple[list[dict], set[str], set[str]]:
     """(decisions, repository names, file names) from the briefs of `date` and the days
-    before it. A day without a brief, or with an unreadable one, is skipped."""
+    before it. A day without a brief, or with an unreadable one, is skipped.
+
+    `usable_repos(brief)` names the repositories whose records of that brief
+    pass the integrity gate; only their commits become decisions. The blocking
+    name lists keep every repository."""
     day = datetime.strptime(date, "%Y-%m-%d").date()
     decisions: list[dict] = []
     names: set[str] = set()
@@ -53,13 +59,21 @@ def load_decisions(brief_dir: Path, date: str) -> tuple[list[dict], set[str], se
         except (OSError, ValueError) as error:
             print(f"WARNING: quiet-day post skips {path.name}: {type(error).__name__}")
             continue
+        try:
+            usable = usable_repos(brief)
+        except Exception as error:  # noqa: BLE001 — an unchecked brief gives no decision
+            print(f"WARNING: quiet-day post skips {path.name}: gate failed with {type(error).__name__}")
+            usable = set()
+        dropped = len({repo["name"] for repo in brief.get("per_repo", [])} - usable)
+        if dropped:
+            print(f"quiet-day post: {dropped} repository record(s) of {path.name} did not pass the gate")
         for repo in brief.get("per_repo", []):
             for touched in repo.get("files_touched", []):
                 files.update({touched, touched.rsplit("/", 1)[-1]})
         for entry in brief.get("commit_messages", []):
             names.add(entry["repo"])
             sha = entry.get("sha")
-            if not entry.get("why") or (sha and sha in seen):
+            if entry["repo"] not in usable or not entry.get("why") or (sha and sha in seen):
                 continue
             seen.add(sha)
             decisions.append({
@@ -77,13 +91,16 @@ def _holds_project_detail(post: str, decisions: list[dict], repo_names: set[str]
     counts as private here: a quiet-day post names none. A detail told in
     plain words passes this check."""
     texts = [t for d in decisions for t in (d["change"], d["why"], d["effect"]) if t]
+    # A hyphen ends a name here: "brain-like" names the repository "brain".
+    if any(re.search(rf"(?<![^\W_]){re.escape(n)}(?![^\W_])", post, re.IGNORECASE) for n in repo_names):
+        return "post_names_a_repository"
     try:
         projection.check_public_values({"post": post, "internal_terms": {
             "private_repos": sorted(repo_names), "commit_texts": texts, "file_names": sorted(file_names),
         }})
     except projection.ProjectionError as error:
         return "post_names_a_repository" if "repository" in str(error) else "post_copies_project_detail"
-    if _IDENTIFIER_RE.search(post):
+    if _IDENTIFIER_RE.search(_ABBREVIATION_RE.sub("", post)):
         return "post_holds_a_technical_name"
     words = [w.casefold() for w in _WORD_RE.findall(post)]
     runs = {" ".join(words[i:i + COPIED_WORDS]) for i in range(len(words) - COPIED_WORDS + 1)}
@@ -122,6 +139,8 @@ caused them." Do not reuse these two sentences.
 
 Rules for the post:
 - No platitudes, universal wisdom, motivational phrases or artificial drama.
+- Tell one thought. Do not list the parts, steps or safeguards of the system
+  behind the decision.
 - Kind and hooking. No blame, no lecturing.
 - No link, no repository, product or file name, no technical identifier. Do not
   use these words: {", ".join(sorted(repo_names))}.

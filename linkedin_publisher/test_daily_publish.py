@@ -737,6 +737,21 @@ def test_a_fact_post_of_a_public_repository_ends_with_its_link(monkeypatch, tmp_
     assert published[0].endswith("\n\nhttps://github.com/mikkiola/r")
 
 
+def test_the_gate_keeps_only_repositories_whose_records_are_valid(monkeypatch):
+    monkeypatch.setattr(
+        daily_publish.collector_adapter, "check_integrity",
+        lambda name, branch, head_sha: ("valid" if name == "radar" else "invalid", "stubbed"),
+    )
+    repo = {"branch": "main", "head_sha": "a", "commit_count": 1, "diffstat": 1, "files_touched": []}
+    brief = {
+        "schema_version": daily_publish.collector_adapter.DAILY_BRIEF_SCHEMA_VERSION,
+        "mode": "fact", "date": "2026-09-24", "commit_messages": [],
+        "per_repo": [{"name": "radar", **repo}, {"name": "brain", **repo}],
+    }
+
+    assert daily_publish.repos_passing_the_gate(brief) == {"radar"}
+
+
 # --- the quiet-day post (ADR-0083) ------------------------------------------
 
 _QUIET_POST = "Something runs every day and nobody reads what it returns."
@@ -750,6 +765,7 @@ def _quiet_setup(monkeypatch, tmp_path, quiet_response):
         "date": "2026-09-24",
         "commit_messages": [{"repo": "radar", "sha": "s1", "subject": "stop it", "why": "it failed"}],
     }), encoding="utf-8")
+    monkeypatch.setattr(daily_publish, "repos_passing_the_gate", lambda brief: {"radar"})
     model = mock.Mock(side_effect=[dict(_GOOD_AUTOMATION_ONLY_RESPONSE), quiet_response])
     monkeypatch.setattr(daily_publish.daily_linkedin_author, "call_model", model)
     mocks["call_model"] = model
