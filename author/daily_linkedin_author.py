@@ -538,8 +538,15 @@ post never refers to that person in the third person — never "the
 author" or "the owner". The five reasoning fields below are not
 subject to this; only the published "post" is. Do not include a
 separate inversion or thought-experiment beat in the post. Open the post with
-one question that states the tension in plain words, before the FACT content
-(ADR-0081); the first sentence is never a count of commits or files. Never
+the conclusion (ADR-0082): one plain statement that says the DESIGN INSIGHT as
+something that can happen, not as a proven law, before the FACT content. It is
+not a question and never a count of commits or files. The post tells one change:
+the one behind that conclusion. Leave every other fact of the cluster out of the
+post. Tell it as what I did: do not mention commits, and never write that a
+commit or a fix states or explains a reason. A stated reason of that change is
+told as the reason for the change, without attribution. State the RELEVANT
+PROBLEM as a guess in ordinary words; do not use a fixed formula such as "My
+untested hypothesis is", and word it differently from the recent posts. Never
 write "today", "yesterday", "this morning" or "this week" about the work: the
 post is published after the work was done, and the data does not say on which
 day each commit was made. Never copy a commit subject, stated reason or stated
@@ -548,9 +555,10 @@ other published field. Name the change, but do not write a file name or path.
 It must never present
 the TENSION, DESIGN INSIGHT, or RELEVANT PROBLEM content as an
 established, confirmed, or planned fact, and it must never state or
-imply a historical reason for the actual commit(s) above. Include a
-public repository link only if the L2 block below lists it for the
-selected repository. Do not name ADR numbers as evidence.
+imply a historical reason for a change unless that change's own stated-reason
+fact gives it. When the L2 block below lists a link for the selected
+repository, end the post with that link on its own line; otherwise write no
+link. Do not name ADR numbers as evidence.
 
 FINAL EVIDENCE CHECK — before returning your response, inspect every
 factual or causal statement in the finished post. {AGENT_FIELDS_EVIDENCE_NOTE} For each one, verify

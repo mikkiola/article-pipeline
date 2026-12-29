@@ -1495,8 +1495,27 @@ def _fact_prompt_with_private_repos() -> str:
         return " ".join(author_llm.build_prompt(SAMPLE_FACT_DAILY_BRIEF).split())
 
 
-def test_fact_prompt_opens_the_post_with_a_question_about_the_tension():
-    assert "Open the post with one question that states the tension" in _fact_prompt_with_private_repos()
+def test_fact_prompt_opens_the_post_with_the_conclusion_not_a_question():
+    prompt = _fact_prompt_with_private_repos()
+    assert "Open the post with the conclusion" in prompt
+    assert "It is not a question" in prompt
+    assert "Open the post with one question" not in prompt
+
+
+def test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration():
+    prompt = _fact_prompt_with_private_repos()
+    assert "The post tells one change" in prompt
+    assert "never write that a commit or a fix states or explains a reason" in prompt
+
+
+def test_fact_prompt_drops_the_fixed_hypothesis_formula():
+    prompt = _fact_prompt_with_private_repos()
+    assert "State the RELEVANT PROBLEM as a guess in ordinary words" in prompt
+    assert 'do not use a fixed formula such as "My untested hypothesis is"' in prompt
+
+
+def test_fact_prompt_ends_the_post_with_the_listed_public_link():
+    assert "end the post with that link on its own line" in _fact_prompt_with_private_repos()
 
 
 def test_fact_prompt_forbids_relative_day_words():
@@ -1612,7 +1631,10 @@ if __name__ == "__main__":
         test_check_repo_visibility_gives_gh_the_app_token_of_the_publish_step,
         test_check_repo_visibility_keeps_a_token_that_gh_already_has,
         test_check_repo_visibility_adds_no_token_without_an_app_token,
-        test_fact_prompt_opens_the_post_with_a_question_about_the_tension,
+        test_fact_prompt_opens_the_post_with_the_conclusion_not_a_question,
+        test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration,
+        test_fact_prompt_drops_the_fixed_hypothesis_formula,
+        test_fact_prompt_ends_the_post_with_the_listed_public_link,
         test_fact_prompt_forbids_relative_day_words,
         test_fact_prompt_forbids_copied_commit_text_and_file_names,
         test_unknown_mode_raises_clear_error,

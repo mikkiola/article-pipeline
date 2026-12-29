@@ -88,4 +88,5 @@ same convention as ToolTempest's `MANIFEST.txt` consumer obligation.
 | [ADR-0078](0078-license-the-repository-under-apache-2.0.md) | The repository is licensed under Apache-2.0 | Accepted | null | null |
 | [ADR-0079](0079-publication-record-platform-gains-the-m10-channels.md) | PublicationRecord.platform gains the three M10 channels | Accepted | null | null |
 | [ADR-0080](0080-the-repository-visibility-check-authenticates-with-the-publish-steps-app-credential.md) | The repository visibility check authenticates with the publish step's App token | Accepted | null | null |
-| [ADR-0081](0081-a-fact-mode-post-opens-with-a-question-about-the-tension.md) | A fact-mode post opens with a question about the tension | Accepted | null | null |
+| [ADR-0081](0081-a-fact-mode-post-opens-with-a-question-about-the-tension.md) | A fact-mode post opens with a question about the tension | Superseded | null | ADR-0082 |
+| [ADR-0082](0082-a-fact-mode-post-leads-with-its-conclusion-and-tells-one-change.md) | A fact-mode post leads with its conclusion and tells one change | Accepted | ADR-0081 | null |

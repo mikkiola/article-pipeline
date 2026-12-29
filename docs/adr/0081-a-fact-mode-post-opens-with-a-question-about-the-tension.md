@@ -1,8 +1,8 @@
 ---
 id: ADR-0081
-status: Accepted
+status: Superseded
 supersedes: null
-superseded_by: null
+superseded_by: ADR-0082
 source_type: inferred
 ---
 
@@ -10,7 +10,7 @@ source_type: inferred
 
 ## Status
 
-Accepted.
+Superseded by ADR-0082.
 
 ## Context & Constraints
 
