@@ -182,6 +182,9 @@ def _setup_main(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_publish.identity_state, "STATE_DIR", str(state_dir))
     monkeypatch.setattr(daily_publish.identity_state, "IDENTITY_STATE_FILE", str(state_dir / "identity_state.json"))
     monkeypatch.setattr(daily_publish.identity_state, "RECENT_POSTS_FILE", str(state_dir / "recent_posts.json"))
+    monkeypatch.setattr(
+        daily_publish.identity_state, "QUIET_DECISIONS_FILE", str(state_dir / "quiet_decisions.json")
+    )
 
     brief_path = tmp_path / "daily_brief_2026-09-24.json"
     brief_path.write_text(json.dumps({"date": "2026-09-24"}), encoding="utf-8")
@@ -721,6 +724,19 @@ def test_already_published_wins_over_invalid_input(monkeypatch, tmp_path, capsys
     assert record_file.read_bytes() == original_bytes
 
 
+def test_a_fact_post_of_a_public_repository_ends_with_its_link(monkeypatch, tmp_path):
+    mocks, _ = _setup_real_validation(monkeypatch, tmp_path, dict(_GOOD_CITATION))
+    monkeypatch.setattr(daily_publish.daily_linkedin_author, "_check_repo_visibility", lambda name: True)
+    published = []
+    monkeypatch.setattr(
+        daily_publish.linkedin_client, "publish_post", lambda text: published.append(text) or _POST_URL
+    )
+
+    daily_publish.main()
+
+    assert published[0].endswith("\n\nhttps://github.com/mikkiola/r")
+
+
 # --- the quiet-day post (ADR-0083) ------------------------------------------
 
 _QUIET_POST = "Something runs every day and nobody reads what it returns."
@@ -755,6 +771,18 @@ def test_quiet_day_publishes_to_linkedin_and_records_it(monkeypatch, tmp_path, c
     assert calls == ["validate", "publish_post", "write_record"]
     assert daily_publish.identity_state.load_recent_posts() == [_QUIET_POST]
     assert not daily_publish._package_dir().exists(), "a quiet-day post must not reach the channels"
+    assert daily_publish.identity_state.load_quiet_decisions() == ["s1"]
+
+
+def test_a_string_flag_does_not_turn_a_normal_day_into_a_quiet_day(monkeypatch, tmp_path, capsys):
+    response = {**_GOOD_CITATION, "automation_only_day": "false"}
+    mocks, _ = _setup_real_validation(monkeypatch, tmp_path, response)
+
+    daily_publish.main()
+    out = capsys.readouterr().out
+
+    assert "OUTCOME=PUBLISHED" in out and "quiet_day" not in out
+    assert daily_publish.daily_linkedin_author.call_model.call_count == 1
 
 
 def test_quiet_day_without_a_new_thought_publishes_nothing(monkeypatch, tmp_path, capsys):

@@ -596,16 +596,17 @@ def run() -> RunResult:
     # inventing a third value would mean changing that schema. The outcome
     # is reported through the run outcome only; a Registry record type for
     # it is [B-076], not built.
-    quiet_post = None
-    if response.get("automation_only_day"):
+    quiet_post, quiet_sha = None, None
+    # The same strict test as validate_structured_response: only a boolean True.
+    if response.get("automation_only_day") is True:
         # ADR-0083: a day with automated commits only gets a post about one
         # decision of the last days, when there is a new thought to tell.
         decisions, repo_names, file_names = quiet_day_post.load_decisions(
             Path(daily_brief_path).parent, daily_brief["date"]
         )
-        quiet_post, quiet_reason = quiet_day_post.generate(
+        quiet_post, quiet_reason, quiet_sha = quiet_day_post.generate(
             decisions, repo_names, file_names, identity_state.load_recent_posts(),
-            daily_linkedin_author.call_model
+            daily_linkedin_author.call_model, identity_state.load_quiet_decisions()
         )
         if quiet_post is None:
             print(
@@ -620,6 +621,11 @@ def run() -> RunResult:
         print("Automation-only day — publishing a quiet-day post to LinkedIn only.")
 
     post_text = response["post"] if quiet_post is None else quiet_post
+    # A stored package holds the text every channel must carry; a fresh fact
+    # post gets the public link the model may have left out (ADR-0082).
+    if quiet_post is None and stored_package is None and daily_brief_shaped["mode"] == "fact":
+        post_text = daily_linkedin_author.with_public_link(post_text, response["selected_cluster"])
+        response = {**response, "post": post_text}
 
     # SPEC.md requirements 58-62 (M10): the internal package is saved before
     # publish_post, so it exists when the LinkedIn publication fails. The
@@ -724,6 +730,14 @@ def run() -> RunResult:
     # explains why this file, not PublicationRecord, is where this
     # lives. Only reached after a real publish succeeded above, so
     # every stored entry is genuinely published, never a draft.
+    if quiet_post is not None:
+        try:
+            identity_state.append_quiet_decision(quiet_sha)
+        except Exception as error:  # noqa: BLE001 — reported, never retried
+            persistence_failures.append(
+                {"stage": "quiet_decisions", "error": f"{type(error).__name__}: {error}"}
+            )
+
     try:
         identity_state.append_recent_post(post_text)
     except Exception as error:  # noqa: BLE001 — reported, never retried

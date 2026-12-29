@@ -17,7 +17,7 @@ def _write_brief(tmp_path, date, commits):
     )
 
 
-_DECISIONS = [{"id": "decision_01", "change": "c", "why": "w", "effect": None}]
+_DECISIONS = [{"id": "decision_01", "sha": "s1", "change": "c", "why": "w", "effect": None}]
 _NAMES = {"radar", "brain", "article-pipeline"}
 
 
@@ -57,7 +57,7 @@ def test_generate_makes_no_model_call_without_a_decision():
     def call_model(prompt):
         raise AssertionError("no model call without a decision")
 
-    assert quiet_day_post.generate([], _NAMES, set(), [], call_model) == (None, "no_decisions_in_window")
+    assert quiet_day_post.generate([], _NAMES, set(), [], call_model) == (None, "no_decisions_in_window", None)
 
 
 def test_generate_gives_the_model_the_decisions_and_the_recent_posts():
@@ -67,9 +67,9 @@ def test_generate_gives_the_model_the_decisions_and_the_recent_posts():
         prompts.append(prompt)
         return _response()
 
-    post, reason = quiet_day_post.generate(_DECISIONS, _NAMES, set(), ["an earlier post"], call_model)
+    result = quiet_day_post.generate(_DECISIONS, _NAMES, set(), ["an earlier post"], call_model)
 
-    assert (post, reason) == ("Something runs every day and nobody reads it.", None)
+    assert result == ("Something runs every day and nobody reads it.", None, "s1")
     assert '"decision_01"' in prompts[0] and "an earlier post" in prompts[0]
 
 
@@ -149,3 +149,27 @@ def test_plain_words_about_the_same_decision_are_published():
     assert quiet_day_post.check_response(
         _response(post), _DETAILED, _NAMES, {"analyze.py"}
     ) == (post, None)
+
+
+def test_a_decision_that_already_gave_a_post_is_not_offered_again():
+    def call_model(prompt):
+        raise AssertionError("no model call: every decision was told")
+
+    assert quiet_day_post.generate(_DECISIONS, _NAMES, set(), [], call_model, ["s1"]) == (
+        None, "every_decision_already_told", None
+    )
+
+
+def test_a_copy_of_a_recent_post_is_not_published():
+    earlier = "Something runs every day and nobody reads it."
+
+    result = quiet_day_post.generate(_DECISIONS, _NAMES, set(), [earlier], lambda prompt: _response(earlier))
+
+    assert result == (None, "post_repeats_a_recent_post", None)
+
+
+@pytest.mark.parametrize("post", ["See example.technology for more.", "It lives at example.com now."])
+def test_a_bare_domain_is_not_published(post):
+    assert quiet_day_post.check_response(_response(post), _DECISIONS, _NAMES, set()) == (
+        None, "post_holds_a_technical_name"
+    )

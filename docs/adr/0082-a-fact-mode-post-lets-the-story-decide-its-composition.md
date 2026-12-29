@@ -33,7 +33,8 @@ A fact-mode post:
   commit;
 - states a possible problem only when the story calls for it, as a guess;
 - asks the reader a question only when one arises from the story;
-- ends with the public repository link when the L2 block lists one.
+- ends with the public repository link when the repository is public; the run
+  adds it when the model leaves it out.
 
 The five steps stay as reasoning. They no longer set the order of the post. Each
 stated reason in the prompt names the commit subject it belongs to.
@@ -47,7 +48,8 @@ stated reason in the prompt names the commit subject it belongs to.
 
 ## Consequences
 
-- The prompt states the rules. No check rejects a post that ignores them.
+- The prompt states the rules. Apart from the link, no check rejects a post
+  that ignores them.
 - The post carries fewer facts and no longer shows that a reason comes from a
   commit trailer. The reasoning fields still hold both.
 - The `idea_fallback` mode stays under ADR-0044.

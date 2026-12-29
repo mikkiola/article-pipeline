@@ -13,6 +13,8 @@ import io
 import os
 from unittest import mock
 
+import pytest
+
 import daily_linkedin_author as author_llm
 
 SAMPLE_FACT_DAILY_BRIEF = {
@@ -1524,6 +1526,27 @@ def test_fact_prompt_prefers_a_cluster_with_manual_work():
     assert "Prefer a cluster that holds manual engineering work" in _fact_prompt_with_private_repos()
 
 
+def test_a_reason_of_a_repeated_subject_is_linked_to_no_commit():
+    brief = {"per_repo": [{
+        "name": "r", "commit_count": 2, "files_touched": ["a"],
+        "commit_messages": ["fix retries", "fix retries"],
+        "commit_evidence": [{"sha": "s2", "subject": "fix retries", "why": "because", "effect": None}],
+    }]}
+    reason = next(f for f in author_llm.build_clusters(brief)[0]["facts"]
+                  if f["kind"] == author_llm.FACT_KIND_STATED_WHY)
+    assert "of" not in reason
+
+
+def test_the_public_link_is_added_when_the_model_left_it_out():
+    url = "https://github.com/mikkiola/r"
+    with mock.patch.object(author_llm, "_check_repo_visibility", return_value=True):
+        assert author_llm.with_public_link("Text.", "r") == "Text.\n\n" + url
+        assert author_llm.with_public_link(f"Text.\n\n{url}", "r") == f"Text.\n\n{url}"
+        assert author_llm.with_public_link(f"Text. {url}-vault", "r").endswith("\n\n" + url)
+    with mock.patch.object(author_llm, "_check_repo_visibility", return_value=False):
+        assert author_llm.with_public_link("Text.", "r") == "Text."
+
+
 def test_a_stated_reason_names_the_commit_subject_it_belongs_to():
     brief = {"per_repo": [{
         "name": "r", "commit_count": 2, "files_touched": ["a"],
@@ -1666,6 +1689,8 @@ if __name__ == "__main__":
         test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration,
         test_fact_prompt_prefers_a_cluster_with_manual_work,
         test_a_stated_reason_names_the_commit_subject_it_belongs_to,
+        test_a_reason_of_a_repeated_subject_is_linked_to_no_commit,
+        test_the_public_link_is_added_when_the_model_left_it_out,
         test_fact_prompt_drops_the_fixed_hypothesis_formula,
         test_fact_prompt_ends_the_post_with_the_listed_public_link,
         test_fact_prompt_forbids_relative_day_words,

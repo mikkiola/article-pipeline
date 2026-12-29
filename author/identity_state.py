@@ -51,6 +51,9 @@ STATE_DIR = os.environ.get("AUTHOR_STATE_DIR") or os.path.join(
 )
 IDENTITY_STATE_FILE = os.path.join(STATE_DIR, "identity_state.json")
 RECENT_POSTS_FILE = os.path.join(STATE_DIR, "recent_posts.json")
+QUIET_DECISIONS_FILE = os.path.join(STATE_DIR, "quiet_decisions.json")
+# Longer than the quiet-day window, so a decision cannot return.
+QUIET_DECISIONS_LIMIT = 100
 
 # Plain implementation default (a buffer size), not an owner-set policy
 # threshold in the sense SPEC.md's PatternCandidate.threshold is — no
@@ -115,3 +118,21 @@ def append_recent_post(post_text: str) -> str:
         json.dump(posts, f, indent=2, ensure_ascii=False)
         f.write("\n")
     return RECENT_POSTS_FILE
+
+
+def load_quiet_decisions() -> list[str]:
+    """The commits that published quiet-day posts were written from."""
+    if not os.path.exists(QUIET_DECISIONS_FILE):
+        return []
+    with open(QUIET_DECISIONS_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def append_quiet_decision(sha: str) -> str:
+    """Call only after a real publish, so one decision gives one post."""
+    used = (load_quiet_decisions() + [sha])[-QUIET_DECISIONS_LIMIT:]
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(QUIET_DECISIONS_FILE, "w", encoding="utf-8") as f:
+        json.dump(used, f, indent=2)
+        f.write("\n")
+    return QUIET_DECISIONS_FILE

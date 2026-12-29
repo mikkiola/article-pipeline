@@ -30,6 +30,9 @@ more model call with its own prompt (`author/quiet_day_post.py`):
   days;
 - the model tells one of them in general words, or says that there is no new
   thought;
+- a decision that already gave a post is not offered again
+  (`quiet_decisions.json` in the Author state), and a copy of a recent post is
+  rejected;
 - the run rejects a post with a link, a repository name, a file name, a
   code-shaped identifier, six words in a row from a commit text, or a broken
   voice rule;
@@ -52,8 +55,8 @@ Without a decision, a new thought or a usable post, the outcome stays
 - A quiet day costs one more model call of the same model.
 - Decisions of private repositories are part of the prompt. A project detail
   told in plain words passes the checks; only the prompt keeps it out.
-- Known limit: no code check catches a repeated thought; the prompt gets the
-  recent posts and keeps them apart.
+- Known limit: the same thought, told in other words from another decision,
+  passes the checks; only the prompt keeps it out.
 - Known limit: when the Registry write fails after a publish, a rerun of the
   same day can publish a second, different post, because no package pins the
   text.

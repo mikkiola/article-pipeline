@@ -32,7 +32,7 @@ COPIED_WORDS = 6
 _LINK_RE = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
 # The shape of a code identifier or a file: snake_case, name.ext, call(), a
 # path, or an inner capital (KeyError, runSearches).
-_IDENTIFIER_RE = re.compile(r"\w_\w|\b\w{2,}\.[A-Za-z]{1,5}\b|\w\(\)|\w{2,}/\w{2,}|\b\w*[a-z][A-Z]\w*")
+_IDENTIFIER_RE = re.compile(r"\w_\w|\b\w{2,}\.[A-Za-z]+\b|\w\(\)|\w{2,}/\w{2,}|\b\w*[a-z][A-Z]\w*")
 _WORD_RE = re.compile(r"[\w']+")
 
 
@@ -64,6 +64,7 @@ def load_decisions(brief_dir: Path, date: str) -> tuple[list[dict], set[str], se
             seen.add(sha)
             decisions.append({
                 "id": f"decision_{len(decisions) + 1:02d}",
+                "sha": sha or entry["subject"],
                 "change": entry["subject"],
                 "why": entry["why"],
                 "effect": entry.get("effect"),
@@ -94,7 +95,10 @@ def _holds_project_detail(post: str, decisions: list[dict], repo_names: set[str]
 
 
 def build_prompt(decisions: list[dict], recent_posts: list, repo_names: set[str]) -> str:
-    listed = "\n".join(json.dumps(decision, ensure_ascii=False) for decision in decisions)
+    listed = "\n".join(
+        json.dumps({k: v for k, v in decision.items() if k != "sha"}, ensure_ascii=False)
+        for decision in decisions
+    )
     recent = "\n".join(f"{index}. {post}" for index, post in enumerate(recent_posts, start=1))
     return f"""\
 Write one short LinkedIn post for a day with no new manual work.
@@ -165,11 +169,30 @@ def check_response(
     return post, None
 
 
+def _repeats(post: str, recent_posts: list) -> bool:
+    """True when the post copies a run of words of a recent post. A thought
+    retold in other words passes this check."""
+    words = [w.casefold() for w in _WORD_RE.findall(post)]
+    runs = {" ".join(words[i:i + COPIED_WORDS]) for i in range(len(words) - COPIED_WORDS + 1)}
+    return any(
+        f" {run} " in f" {' '.join(w.casefold() for w in _WORD_RE.findall(earlier))} "
+        for earlier in recent_posts for run in runs
+    )
+
+
 def generate(
-    decisions: list[dict], repo_names: set[str], file_names: set[str], recent_posts: list, call_model
-) -> tuple[str | None, str | None]:
-    """(post, None) or (None, reason). No decision means no model call."""
-    if not decisions:
-        return None, "no_decisions_in_window"
-    response = call_model(build_prompt(decisions, recent_posts, repo_names))
-    return check_response(response, decisions, repo_names, file_names)
+    decisions: list[dict], repo_names: set[str], file_names: set[str], recent_posts: list, call_model,
+    used_shas: list | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """(post, None, commit) or (None, reason, None). A decision that already
+    gave a post is not offered again; no decision left means no model call."""
+    fresh = [d for d in decisions if d["sha"] not in set(used_shas or [])]
+    if not fresh:
+        return None, "no_decisions_in_window" if not decisions else "every_decision_already_told", None
+    response = call_model(build_prompt(fresh, recent_posts, repo_names))
+    post, reason = check_response(response, fresh, repo_names, file_names)
+    if post is None:
+        return None, reason, None
+    if _repeats(post, recent_posts):
+        return None, "post_repeats_a_recent_post", None
+    return post, None, next(d["sha"] for d in fresh if d["id"] == response["source_decision"])

@@ -210,6 +210,15 @@ def _check_repo_visibility(repo_name: str) -> bool:
         return False
 
 
+def with_public_link(post: str, repo_name: str) -> str:
+    """The post, ending with the repository link when the repository is public
+    and the model left the link out."""
+    for link in _build_evidence_links([{"name": repo_name}]):
+        if not re.search(re.escape(link["url"]) + r"(?![\w-])", post):
+            return f"{post.rstrip()}\n\n{link['url']}"
+    return post
+
+
 def _build_evidence_links(per_repo: list) -> list:
     """L2 evidence tier (ADR-0044): a public GitHub link per repo,
     included only for repos a live `_check_repo_visibility` call
@@ -303,7 +312,8 @@ def build_clusters(daily_brief: dict) -> list:
             of = next(
                 (f"{name}:fact_{index:02d}"
                  for index, subject in enumerate(repo["commit_messages"], start=1)
-                 if subject == entry.get("subject")),
+                 if subject == entry.get("subject")
+                 and repo["commit_messages"].count(subject) == 1),
                 None,
             )
             if entry.get("why"):
