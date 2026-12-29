@@ -89,4 +89,5 @@ same convention as ToolTempest's `MANIFEST.txt` consumer obligation.
 | [ADR-0079](0079-publication-record-platform-gains-the-m10-channels.md) | PublicationRecord.platform gains the three M10 channels | Accepted | null | null |
 | [ADR-0080](0080-the-repository-visibility-check-authenticates-with-the-publish-steps-app-credential.md) | The repository visibility check authenticates with the publish step's App token | Accepted | null | null |
 | [ADR-0081](0081-a-fact-mode-post-opens-with-a-question-about-the-tension.md) | A fact-mode post opens with a question about the tension | Superseded | null | ADR-0082 |
-| [ADR-0082](0082-a-fact-mode-post-leads-with-its-conclusion-and-tells-one-change.md) | A fact-mode post leads with its conclusion and tells one change | Accepted | ADR-0081 | null |
+| [ADR-0082](0082-a-fact-mode-post-lets-the-story-decide-its-composition.md) | A fact-mode post lets the story decide its composition | Accepted | ADR-0081 | null |
+| [ADR-0083](0083-a-day-with-only-automated-commits-gets-a-quiet-day-post-on-linkedin-only.md) | A day with only automated commits gets a quiet-day post on LinkedIn only | Accepted | null | null |

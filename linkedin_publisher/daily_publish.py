@@ -71,6 +71,7 @@ from authoring_context import build_authoring_contexts  # noqa: E402
 from linkedin_verdict_reader import build_daily_brief_from_authoring_contexts  # noqa: E402
 import daily_linkedin_author  # noqa: E402
 import identity_state  # noqa: E402
+import quiet_day_post  # noqa: E402
 
 sys.path.insert(0, str(_REPO_ROOT))
 from cross_post import package as cross_post_package  # noqa: E402
@@ -595,18 +596,30 @@ def run() -> RunResult:
     # inventing a third value would mean changing that schema. The outcome
     # is reported through the run outcome only; a Registry record type for
     # it is [B-076], not built.
+    quiet_post = None
     if response.get("automation_only_day"):
-        print(
-            f"Automation-only day detected (selected_cluster="
-            f"{response.get('selected_cluster')!r}) — no post generated, "
-            f"no publish attempted, no Registry record written."
+        # ADR-0083: a day with automated commits only gets a post about one
+        # decision of the last days, when there is a new thought to tell.
+        decisions, repo_names, file_names = quiet_day_post.load_decisions(
+            Path(daily_brief_path).parent, daily_brief["date"]
         )
-        return RunResult(
-            Outcome.SKIPPED_AUTOMATION_ONLY,
-            {"selected_cluster": response.get("selected_cluster")},
+        quiet_post, quiet_reason = quiet_day_post.generate(
+            decisions, repo_names, file_names, identity_state.load_recent_posts(),
+            daily_linkedin_author.call_model
         )
+        if quiet_post is None:
+            print(
+                f"Automation-only day detected (selected_cluster="
+                f"{response.get('selected_cluster')!r}) — no quiet-day post ({quiet_reason}), "
+                f"no publish attempted, no Registry record written."
+            )
+            return RunResult(
+                Outcome.SKIPPED_AUTOMATION_ONLY,
+                {"selected_cluster": response.get("selected_cluster"), "quiet_post": quiet_reason},
+            )
+        print("Automation-only day — publishing a quiet-day post to LinkedIn only.")
 
-    post_text = response["post"]
+    post_text = response["post"] if quiet_post is None else quiet_post
 
     # SPEC.md requirements 58-62 (M10): the internal package is saved before
     # publish_post, so it exists when the LinkedIn publication fails. The
@@ -633,6 +646,10 @@ def run() -> RunResult:
         agent_summary = stored_package.get("agent_summary")
         agent_failure_reason = stored_package.get("agent_failure_reason")
         package_path = str(cross_post_package.package_path(content_id, _package_dir()))
+    elif quiet_post is not None:
+        # LinkedIn only (ADR-0083): no agent fields and no package, so the
+        # delivery step has nothing to send.
+        agent_summary, agent_failure_reason = None, None
     else:
         agent_summary, agent_failure_reason = _check_agent_fields(
             response, daily_brief_shaped, post_text, content_id
@@ -644,7 +661,7 @@ def run() -> RunResult:
     if stop is not None:
         return stop
 
-    if stored_package is None:
+    if stored_package is None and quiet_post is None:
         try:
             if claim_id_error is not None:
                 raise claim_id_error
@@ -677,6 +694,8 @@ def run() -> RunResult:
         "package": package_path,
         "delivery_refusal": _delivery_refusal(package),
     }
+    if quiet_post is not None:
+        agent_report = {"post_kind": "quiet_day"}
 
     try:
         post_url = linkedin_client.publish_post(post_text)

@@ -187,7 +187,7 @@ def test_fact_prompt_has_five_step_reasoning_shape_in_order():
                   (4, "PERSONAL POSITION"), (5, "RELEVANT PROBLEM"))]
     assert positions == sorted(positions)
     assert positions[-1] < prompt.index("FINAL EVIDENCE CHECK")
-    assert "150-300 words" in prompt
+    assert "60-200 words" in prompt
     assert "Maximum 3 sentences per paragraph" in prompt
     assert "First person, active voice" in prompt
     assert "No hashtags" in prompt and "No emoji" in prompt and "No greeting" in prompt
@@ -579,8 +579,8 @@ def test_fact_prompt_surfaces_stated_reason_and_effect_as_distinct_facts():
     # Only the one commit with real commit_evidence produced a fact of this
     # kind — the second commit (no entry in commit_evidence) must not have
     # fabricated one.
-    assert prompt.count(f"({author_llm.FACT_KIND_STATED_WHY}):") == 1
-    assert prompt.count(f"({author_llm.FACT_KIND_STATED_EFFECT}):") == 1
+    assert prompt.count(f"({author_llm.FACT_KIND_STATED_WHY}, of ") == 1
+    assert prompt.count(f"({author_llm.FACT_KIND_STATED_EFFECT}, of ") == 1
     assert "chore: unrelated tidy-up" in prompt
 
 
@@ -1495,11 +1495,23 @@ def _fact_prompt_with_private_repos() -> str:
         return " ".join(author_llm.build_prompt(SAMPLE_FACT_DAILY_BRIEF).split())
 
 
-def test_fact_prompt_opens_the_post_with_the_conclusion_not_a_question():
+def test_fact_prompt_lets_the_story_decide_the_composition():
     prompt = _fact_prompt_with_private_repos()
-    assert "Open the post with the conclusion" in prompt
-    assert "It is not a question" in prompt
-    assert "Open the post with one question" not in prompt
+    assert "Let the story decide how the post opens and how it is composed" in prompt
+    assert "The five steps are your reasoning, not the shape of the post" in prompt
+    assert "Open the post with the conclusion" not in prompt
+    assert "that moves through FACT" not in prompt
+
+
+def test_fact_prompt_asks_a_question_only_when_it_arises_from_the_story():
+    assert (
+        "End with a question to the reader only when it arises naturally"
+        in _fact_prompt_with_private_repos()
+    )
+
+
+def test_fact_prompt_asks_for_a_kind_and_hooking_post():
+    assert "Write it kind and hooking" in _fact_prompt_with_private_repos()
 
 
 def test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration():
@@ -1508,10 +1520,27 @@ def test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration(
     assert "never write that a commit or a fix states or explains a reason" in prompt
 
 
+def test_fact_prompt_prefers_a_cluster_with_manual_work():
+    assert "Prefer a cluster that holds manual engineering work" in _fact_prompt_with_private_repos()
+
+
+def test_a_stated_reason_names_the_commit_subject_it_belongs_to():
+    brief = {"per_repo": [{
+        "name": "r", "commit_count": 2, "files_touched": ["a"],
+        "commit_messages": ["change one", "change two"],
+        "commit_evidence": [{"sha": "s2", "subject": "change two", "why": "because", "effect": None}],
+    }]}
+    facts = author_llm.build_clusters(brief)[0]["facts"]
+    reason = next(f for f in facts if f["kind"] == author_llm.FACT_KIND_STATED_WHY)
+    assert reason["of"] == "r:fact_02"
+    assert "(stated reason (Why: trailer), of r:fact_02)" in author_llm._clusters_block(
+        author_llm.build_clusters(brief)
+    )
+
+
 def test_fact_prompt_drops_the_fixed_hypothesis_formula():
     prompt = _fact_prompt_with_private_repos()
-    assert "State the RELEVANT PROBLEM as a guess in ordinary words" in prompt
-    assert 'do not use a fixed formula such as "My untested hypothesis is"' in prompt
+    assert "as a guess in ordinary words, not as a fixed formula" in " ".join(prompt.split())
 
 
 def test_fact_prompt_ends_the_post_with_the_listed_public_link():
@@ -1631,8 +1660,12 @@ if __name__ == "__main__":
         test_check_repo_visibility_gives_gh_the_app_token_of_the_publish_step,
         test_check_repo_visibility_keeps_a_token_that_gh_already_has,
         test_check_repo_visibility_adds_no_token_without_an_app_token,
-        test_fact_prompt_opens_the_post_with_the_conclusion_not_a_question,
+        test_fact_prompt_lets_the_story_decide_the_composition,
+        test_fact_prompt_asks_a_question_only_when_it_arises_from_the_story,
+        test_fact_prompt_asks_for_a_kind_and_hooking_post,
         test_fact_prompt_keeps_the_post_to_one_change_told_without_commit_narration,
+        test_fact_prompt_prefers_a_cluster_with_manual_work,
+        test_a_stated_reason_names_the_commit_subject_it_belongs_to,
         test_fact_prompt_drops_the_fixed_hypothesis_formula,
         test_fact_prompt_ends_the_post_with_the_listed_public_link,
         test_fact_prompt_forbids_relative_day_words,

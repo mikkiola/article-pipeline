@@ -721,6 +721,76 @@ def test_already_published_wins_over_invalid_input(monkeypatch, tmp_path, capsys
     assert record_file.read_bytes() == original_bytes
 
 
+# --- the quiet-day post (ADR-0083) ------------------------------------------
+
+_QUIET_POST = "Something runs every day and nobody reads what it returns."
+
+
+def _quiet_setup(monkeypatch, tmp_path, quiet_response):
+    """An automation-only day with one decision in the brief; the first model
+    call reports automation only, the second returns `quiet_response`."""
+    mocks, calls = _setup_real_validation(monkeypatch, tmp_path, None)
+    (tmp_path / "daily_brief_2026-09-24.json").write_text(json.dumps({
+        "date": "2026-09-24",
+        "commit_messages": [{"repo": "radar", "sha": "s1", "subject": "stop it", "why": "it failed"}],
+    }), encoding="utf-8")
+    model = mock.Mock(side_effect=[dict(_GOOD_AUTOMATION_ONLY_RESPONSE), quiet_response])
+    monkeypatch.setattr(daily_publish.daily_linkedin_author, "call_model", model)
+    mocks["call_model"] = model
+    return mocks, calls
+
+
+def _quiet_response(post=_QUIET_POST, **over):
+    return {"no_new_thought": False, "source_decision": "decision_01", "post": post, **over}
+
+
+def test_quiet_day_publishes_to_linkedin_and_records_it(monkeypatch, tmp_path, capsys):
+    mocks, calls = _quiet_setup(monkeypatch, tmp_path, _quiet_response())
+
+    code = daily_publish.main()
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "OUTCOME=PUBLISHED exit_code=0" in out and "post_kind: quiet_day" in out
+    assert calls == ["validate", "publish_post", "write_record"]
+    assert daily_publish.identity_state.load_recent_posts() == [_QUIET_POST]
+    assert not daily_publish._package_dir().exists(), "a quiet-day post must not reach the channels"
+
+
+def test_quiet_day_without_a_new_thought_publishes_nothing(monkeypatch, tmp_path, capsys):
+    _, calls = _quiet_setup(
+        monkeypatch, tmp_path, {"no_new_thought": True, "source_decision": "", "post": ""}
+    )
+
+    code = daily_publish.main()
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "OUTCOME=SKIPPED_AUTOMATION_ONLY" in out and "quiet_post: no_new_thought" in out
+    assert calls == ["validate"]
+
+
+def test_quiet_day_model_failure_fails_the_run(monkeypatch, tmp_path, capsys):
+    _, calls = _quiet_setup(monkeypatch, tmp_path, RuntimeError("api down"))
+
+    assert daily_publish.main() == 1
+    assert "OUTCOME=FAILED" in capsys.readouterr().out
+    assert calls == ["validate"]
+
+
+def test_quiet_day_post_with_a_secret_is_not_published(monkeypatch, tmp_path, capsys):
+    _, calls = _quiet_setup(monkeypatch, tmp_path, _quiet_response())
+    monkeypatch.setattr(
+        daily_publish.cross_post_projection,
+        "assert_no_secrets",
+        mock.Mock(side_effect=daily_publish.cross_post_projection.SecretFoundError(["rule"])),
+    )
+
+    assert daily_publish.main() == 1
+    assert "secret_scan_blocked" in capsys.readouterr().out
+    assert calls == ["validate"]
+
+
 # SKIPPED_AUTOMATION_ONLY
 
 def test_automation_only_day_outcome_exit_0_and_no_registry_record(monkeypatch, tmp_path, capsys):

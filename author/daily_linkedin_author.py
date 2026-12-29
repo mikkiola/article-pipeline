@@ -85,11 +85,18 @@ def _agent_fields_keys_block(mode: str) -> str:
         else "A number in any agent field, written as digits or as words, must "
         "appear in the selected cluster's facts, with the same sign."
     )
+    # A fact post may end without a question; the idea_fallback prompt stays
+    # as it was.
+    question_rule = (
+        "the one open question the post raises"
+        if mode == "idea_fallback"
+        else "the one open question that the work behind the post raises"
+    )
     return f"""\
 - "title": a plain statement of what the post is about, at most
   {AGENT_TITLE_MAX_CHARS} characters, no ADR number, no greeting, no third-person
   reference to the author (string).
-- "question": the one open question the post raises (string).
+- "question": {question_rule} (string).
 - "claim": the one claim the post makes, in one sentence, first person
   (string).
 - "claim_status": {status_rule} (string).
@@ -289,17 +296,26 @@ def build_clusters(daily_brief: dict) -> list:
                 f"DailyBrief-shaped input predates per-repo message attribution, so "
                 f"per-repo fact clusters cannot be built from it."
             )
-        raw_facts = [(FACT_KIND_SUBJECT, subject) for subject in repo["commit_messages"]]
+        raw_facts = [(FACT_KIND_SUBJECT, subject, None) for subject in repo["commit_messages"]]
         for entry in repo.get("commit_evidence", []):
+            # The fact ID of the subject of the same commit, so a reason is
+            # never read as the reason of another change.
+            of = next(
+                (f"{name}:fact_{index:02d}"
+                 for index, subject in enumerate(repo["commit_messages"], start=1)
+                 if subject == entry.get("subject")),
+                None,
+            )
             if entry.get("why"):
-                raw_facts.append((FACT_KIND_STATED_WHY, entry["why"]))
+                raw_facts.append((FACT_KIND_STATED_WHY, entry["why"], of))
             if entry.get("effect"):
-                raw_facts.append((FACT_KIND_STATED_EFFECT, entry["effect"]))
-        raw_facts.append((FACT_KIND_COMMIT_COUNT, str(repo["commit_count"])))
-        raw_facts.append((FACT_KIND_FILES_COUNT, str(len(repo["files_touched"]))))
+                raw_facts.append((FACT_KIND_STATED_EFFECT, entry["effect"], of))
+        raw_facts.append((FACT_KIND_COMMIT_COUNT, str(repo["commit_count"]), None))
+        raw_facts.append((FACT_KIND_FILES_COUNT, str(len(repo["files_touched"])), None))
         facts = [
-            {"id": f"{name}:fact_{index:02d}", "kind": kind, "text": text}
-            for index, (kind, text) in enumerate(raw_facts, start=1)
+            {"id": f"{name}:fact_{index:02d}", "kind": kind, "text": text,
+             **({"of": of} if of else {})}
+            for index, (kind, text, of) in enumerate(raw_facts, start=1)
         ]
         clusters.append({"repo": name, "facts": facts})
     if not clusters:
@@ -323,7 +339,8 @@ def _clusters_block(clusters: list) -> str:
                 if fact["kind"] in _FREE_TEXT_FACT_KINDS
                 else fact["text"]
             )
-            lines.append(f"- {fact['id']} ({fact['kind']}): {text}")
+            owner = f", of {fact['of']}" if "of" in fact else ""
+            lines.append(f"- {fact['id']} ({fact['kind']}{owner}): {text}")
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
 
@@ -446,6 +463,8 @@ What the data does and does not contain:
 - Only use information present in the supplied data above.
 
 Selecting a cluster:
+- Prefer a cluster that holds manual engineering work. Select a cluster
+  of automated commits only when no cluster holds manual work.
 - Select exactly ONE cluster: select one repository whose cluster
   contains enough related facts to form a coherent post. If more than
   one cluster qualifies, any one of them is acceptable.
@@ -530,23 +549,26 @@ Work through these five steps, in this order:
    untested hypothesis, never as a confirmed fact about any market,
    product, or user.
 
-Then write "post": a single synthesized LinkedIn post of 150-300 words
-that moves through FACT, TENSION, DESIGN INSIGHT, PERSONAL POSITION, and
-RELEVANT PROBLEM as a readable narrative. The post is written in first
+Then write "post": a single synthesized LinkedIn post of 60-200 words,
+as long as the story needs. The five steps are your reasoning, not the shape
+of the post: take from them what the story needs, in the order that reads
+best. The post is written in first
 person throughout: the person who did this work is "I"/"my", and the
 post never refers to that person in the third person — never "the
 author" or "the owner". The five reasoning fields below are not
 subject to this; only the published "post" is. Do not include a
-separate inversion or thought-experiment beat in the post. Open the post with
-the conclusion (ADR-0082): one plain statement that says the DESIGN INSIGHT as
-something that can happen, not as a proven law, before the FACT content. It is
-not a question and never a count of commits or files. The post tells one change:
-the one behind that conclusion. Leave every other fact of the cluster out of the
-post. Tell it as what I did: do not mention commits, and never write that a
-commit or a fix states or explains a reason. A stated reason of that change is
-told as the reason for the change, without attribution. State the RELEVANT
-PROBLEM as a guess in ordinary words; do not use a fixed formula such as "My
-untested hypothesis is", and word it differently from the recent posts. Never
+separate inversion or thought-experiment beat in the post.
+Let the story decide how the post opens and how it is composed (ADR-0082): do
+not reuse the opening or the composition of the recent posts above, and never
+open with a count of commits or files. Write it kind and hooking, so that a
+reader who builds software wants to read on: no hype, no blame, no lecturing.
+The post tells one change. Leave every other fact of the cluster out of it.
+Tell it as what I did: do not mention commits, and never write that a commit or
+a fix states or explains a reason. A stated reason of that change is told as the
+reason for the change, without attribution. Say what problem the change may
+address only when the story calls for it, and then as a guess in ordinary
+words, not as a fixed formula. End with a question to the reader only when it
+arises naturally from the story. Never
 write "today", "yesterday", "this morning" or "this week" about the work: the
 post is published after the work was done, and the data does not say on which
 day each commit was made. Never copy a commit subject, stated reason or stated
@@ -594,7 +616,7 @@ facts). Never invent a number. Do not use diffstat or lines-changed
 counts as evidence.
 
 Style constraints, apply these strictly:
-- 150-300 words. Maximum 3 sentences per paragraph.
+- 60-200 words. Maximum 3 sentences per paragraph.
 - First person, active voice. No hashtags. No emoji. No greeting.
 - No motivational language, no startup clichés ("game changer",
   "revolutionary", "unlock", "supercharge"), no false certainty.
