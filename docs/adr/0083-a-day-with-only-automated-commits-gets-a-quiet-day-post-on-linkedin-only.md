@@ -54,6 +54,9 @@ Without a decision, a new thought or a usable post, the outcome stays
 ## Consequences
 
 - A quiet day costs one more model call of the same model.
+- A quiet day also reads GitHub to check the records of the older briefs.
+- The plain-prose check reads shapes, so it can refuse harmless text such as
+  "and/or". A refused post is a skipped day.
 - Decisions of private repositories are part of the prompt.
 - The code checks names, links, copied text and a reused decision. It cannot
   check meaning: a project detail told in plain words, the same thought told in
