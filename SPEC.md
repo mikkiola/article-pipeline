@@ -100,7 +100,9 @@ grep — none existed when this SPEC was written):
   reaches the unattended runtime with read access to the three
   allow-listed repositories is a stated precondition (requirement 44).
 - **M10 reuses, and adds no new service for:** the existing Author call
-  (one call per new material, no second call), the Registry writer,
+  (one call per new material, no second call; the quiet-day post of
+  ADR-0083 is not a material of M10 and makes its own call), the
+  Registry writer,
   `habr_draft/secret_scan.py` as a library (the Habr package stays
   inactive), the repository visibility check, and the runtime workflow
   of `article-pipeline-runtime`. New code lives in a `cross_post/`
@@ -267,12 +269,10 @@ durable archive.
 - Separately again, and also true even once a working, triggered
   generator exists: `habr_edit_capture/telegram_send.py`'s
   `send_habr_draft()` — this requirement's own `sendMessage` call —
-  is built and unit-tested but has zero real call sites anywhere in
-  this codebase. Confirmed by direct grep, 2026-10-01: `grep -rn
-  "send_habr_draft" --include="*.py" .` outside its own test file
-  returns only its own `def` line. Fixing the two points above would
-  not, by itself, make this call fire — something would still need
-  to invoke it.
+  is built and unit-tested. Its one caller is `habr_draft/notify.py`
+  (`git grep -n send_habr_draft -- '*.py'`), which has not run for
+  real. Fixing the two points above would not, by itself, send a
+  draft.
 
 None of these three is fixed by this note; building or hardening a
 draft-generation entry point, its trigger, or wiring the send call to

@@ -10,7 +10,7 @@ Python components of an evidence-grounded publishing pipeline (claim extraction,
 
 | Need | Read |
 |---|---|
-| Component status | `docs/ARCHITECTURE.md` (table; check its date) |
+| Component status | `docs/ARCHITECTURE.md` (tables only; check its date) |
 | Why a design is the way it is | `docs/adr/` |
 | Project rules | `docs/CONSTITUTION.md`, `CLAUDE.md` |
 | Current work | `CURRENT_MISSION.md`, `SPEC.md` |
@@ -30,6 +30,9 @@ python3 -m pytest strategy_layer -q
 python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
 python3 -m pytest cross_post -q
+python3 -m pytest habr_draft -q
+python3 -m pytest habr_edit_capture -q
+python3 -m pytest verdict -q
 ```
 
 Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests are mocked.
@@ -46,6 +49,5 @@ Requires Python 3.14 (`pyproject.toml`). All external API calls in these tests a
 ## Known gaps
 
 - `docs/ARCHITECTURE.md` can lag the code. Verify against the code before quoting it.
-- Tests were not run in the session that wrote this file; treat counts as unverified until you run them.
 - Strategy layer has only a Collector adapter; Brain notes enter through `claim_extraction/`. Do not describe other input sources as working.
 - Scheduled runs happen through GitHub Actions in the private runtime repository. CLI entry points also exist (`linkedin_publisher/daily_publish.py`, `author/daily_linkedin_author.py`); a local end-to-end run was not verified.

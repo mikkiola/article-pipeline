@@ -29,6 +29,10 @@ publication is out of this task's scope (see
 docs/adr/0054-m2-ships-core-linkedin-publishing-without-safety-pause-
 trigger-or-proactive-credential-alerting.md).
 
+Before the publish call the run stores the material package (M10). On a day
+with only automated commits it takes its material from the briefs of the last
+five days and calls the model a second time for a quiet-day post (ADR-0083).
+
 SAFETY_PAUSE and the token preflight are both checked before any
 network call is attempted (docs/adr/0054's Decision section covers
 why this task builds the check but not SAFETY_PAUSE's trigger, and why
@@ -36,7 +40,7 @@ the preflight, not a proactive alert, is M2's complete answer to token
 expiry).
 
 Every run resolves to exactly one `Outcome` (SPEC.md's run-outcome
-requirement): PUBLISHED and the five SKIPPED_* outcomes exit 0,
+requirement): PUBLISHED and the four SKIPPED_* outcomes exit 0,
 FAILED_INTEGRITY and FAILED exit 1. The outcome is additional signal,
 not a new `PublicationRecord.gate_status` value. Publication and
 Registry persistence are separate events: a persistence failure after

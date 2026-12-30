@@ -7,7 +7,8 @@ Standalone, parallel to the existing v1 templating pipeline
 — does not import from or modify any of those
 files. This is a first version meant to prove the linear pipeline
 works and produce real Evidence to inspect, not a sophisticated
-system: exactly one LLM call per run, no retry, no multi-turn
+system: one LLM call per generation (linkedin_publisher/daily_publish.py
+makes a second generation on a quiet day), no retry, no multi-turn
 conversation, no self-correction pass. Any failure — missing API key,
 malformed model response — fails loudly; there is no fallback path.
 

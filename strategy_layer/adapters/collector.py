@@ -279,7 +279,7 @@ def _evidence_by_repo(commit_messages: list) -> dict[str, list[dict]]:
 
 def adapt_daily_brief(daily_brief: dict) -> list[CanonicalUnit]:
     """Builds one CanonicalUnit per repo entry in a Collector
-    daily_brief_<date>.json (schema_version 2).
+    daily_brief_<date>.json (schema_version 3).
 
     A brief whose schema_version is not DAILY_BRIEF_SCHEMA_VERSION (notably
     every brief written before the field existed) is not interpreted: each

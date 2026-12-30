@@ -12,7 +12,7 @@ Posts written from memory drift from what was actually done. This pipeline start
 
 ## What works today
 
-Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (state date 2026-10-09 in that file, later partial updates noted there) and the code layout. A line marked "not re-verified" was not run when this README was written.
+Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), which gives its state date.
 
 | Component | Directory | Status |
 |---|---|---|
@@ -20,14 +20,12 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (state date 2026-
 | Evidence package (search-backed claim checking) | `evidence_package/` | Implemented; pilot-scale results only |
 | Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector. `strategy_layer/adapters/` holds one adapter, for Collector; a Brain adapter is not built (`docs/ARCHITECTURE.md`). Import boundary enforced in CI |
 | Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
-| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; real LinkedIn posts were published by manual runs on 2026-09-24 and a scheduled run on 2026-09-26, per `docs/ARCHITECTURE.md`. Later scheduled runs in the private runtime repository concluded `success`, but the posts and registry records there were not checked |
+| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; publishes on a schedule from the private runtime repository. On a day with only automated commits it publishes a short post about one decision of the last five days |
 | Delivery to DEV, GitHub Markdown and GitHub Pages | `cross_post/` | Code and offline tests only; a real run of any channel is not verified. The daily publish run stores a package for it before the LinkedIn post; a failed package write is reported and does not stop the post, but a stored package that cannot be used or holds other content stops the run before LinkedIn. Switches: [runbook](docs/runbook-agent-channels.md) |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
 | Habr draft run | `habr_draft/` | Code exists. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
 | Habr edit capture | `habr_edit_capture/` | Partly implemented; not run against live data; its scheduled workflow was removed from the tree on 2026-12-09 |
 | Quality gate, platform adapter, experiment log | `quality_gate/`, `platform_adapter/`, `experiment_log/` | **Not started** (placeholder directories only) |
-
-Test counts are in `docs/ARCHITECTURE.md`.
 
 ## Input, command, output
 
@@ -35,7 +33,7 @@ Test counts are in `docs/ARCHITECTURE.md`.
 |---|---|
 | Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
 | Command | `python3 linkedin_publisher/daily_publish.py [--daily-brief-path FILE]` reads the Collector brief, runs the integrity gate, generates one post and publishes it. The generator it uses, `python3 author/daily_linkedin_author.py <DailyBrief-shaped JSON>`, takes a prepared file from a Strategy Layer run and does not read Collector's file directly; each script accepts `--help` |
-| Output | A post with the source facts it cites; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
+| Output | A post whose cited facts were checked against the brief, ending with the repository link when the repository is public; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
 | Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API) and for the repository visibility check, LinkedIn credentials for publishing |
 
 Command lines above were read from the code, not run for this README.
@@ -75,9 +73,12 @@ python3 -m pytest strategy_layer -q
 python3 -m pytest author -q
 python3 -m pytest linkedin_publisher publication_registry -q
 python3 -m pytest cross_post -q
+python3 -m pytest habr_draft -q
+python3 -m pytest habr_edit_capture -q
+python3 -m pytest verdict -q
 ```
 
-The tests mock all LinkedIn and Anthropic calls. They were not run for this README (the authoring environment had Python 3.10 and could not install 3.14). They need Python 3.14 and the dependencies in `pyproject.toml`, including the `dev` extra. The hooks and some checks also need the ToolTempest files installed by the setup below.
+The tests mock all LinkedIn and Anthropic calls. They need Python 3.14 and the dependencies in `pyproject.toml`, including the `dev` extra. The hooks and some checks also need the ToolTempest files installed by the setup below.
 
 Atom Selector and `graph_reader.py` are vendored copies of `brain.git` code; migrating them to one source is `[B-002]` in `docs/BACKLOG.md`.
 

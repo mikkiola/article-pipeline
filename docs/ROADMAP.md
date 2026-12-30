@@ -43,40 +43,12 @@ see `docs/adr/`.
   private repo, has started outside this repo's scope — no
   article-pipeline phase or component is affected; see
   `docs/BACKLOG.md`'s `[B-055]` for detail.
-- **Priority shift** (historical record, since resolved — see next
-  bullet): the active focus moved from Phase 3 planning (Multi-Source
-  Claim Layer / Strategy Layer expansion) to validating the
-  publication channel itself — a single-source pilot (Collector's
-  manifest -> Author -> two drafts, Habr RU + LinkedIn EN) built and
-  reviewed that session (Author's first implementation; see
-  `docs/ARCHITECTURE.md`'s Author row and
-  `docs/adr/0043-author-mvp-single-source-pilot.md`). Multi-Source
-  Claim Layer / Strategy Layer Phase 3 work, and Radar/Brain as claim
-  sources, were **paused, not abandoned** — resume once the pilot
-  confirmed publication mechanics actually worked end-to-end. See
-  `docs/BACKLOG.md`'s `[B-056]` for the full record of what was paused
-  and why.
-- **Resume condition met, 2026-09-16.** `[B-056]`'s own stated resume
-  condition — Strategy Layer becoming source-independent enough to
-  consume Collector — is built and committed to `main` (pushed to
-  `origin/main`): the two-dimension `CanonicalUnit` contract, Collector's
-  adapter, both LinkedIn and Habr routed through Strategy Layer's
-  verdict, and CI enforcement of the Anti-Corruption-Layer boundary
-  (M1-M7, commits `c912c28`..`228d251`; rationale in `docs/adr/`, see
-  `docs/ARCHITECTURE.md`'s Strategy Layer and Author rows). `[B-056]`
-  carries a dated note confirming this; see also `docs/BACKLOG.md`'s
-  `[B-063]` for the sprint's own record. Phase 3 planning/
-  implementation has resumed on this basis, per the Status table
-  above ("In progress").
 
-The Publication Core Loop (row 1 of the committed phase order below) is in progress.
-Implemented: the Publication Registry's schema and writer (M1) and LinkedIn
-Auto-Publish's core (M2); real posts have been published by manual runs and by
-scheduled run `36209353553` (2026-09-26, gate `pass`). Not built: the `SAFETY_PAUSE` trigger and proactive
-credential alerting (both depend on M3, Owner Verdict, and M5, the Telegram bot) and any
-Habr publication component. The R6 decision is still open (see the open questions
-below). Brain's own adapter, the atom-tag-disambiguation follow-up (`[B-005]`), and
-Quality Gate remain not started and follow the committed phase order.
+Not built: the `SAFETY_PAUSE` trigger and proactive credential alerting (both
+depend on M3 and M5) and any Habr publication component. The R6 decision is
+open (see the open questions below). Brain's own adapter, the
+atom-tag-disambiguation follow-up (`[B-005]`) and Quality Gate follow the
+committed phase order.
 
 ## Committed phase order (confirmed 2026-09-18)
 

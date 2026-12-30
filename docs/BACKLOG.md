@@ -3306,6 +3306,10 @@ point. It does not run as shipped (`paid_calls_enabled` is false in
 (commits `57021bb`, `964c390`, `4bf4b71`, `abe480b`) and found `telegram_send.py` had nothing
 real to send.
 
+**Update, 2026-12-30.** `habr_draft/notify.py` now calls `send_habr_draft()`
+(`git grep -n send_habr_draft -- '*.py'`); it has not run for real. An
+acceptance-gated draft run exists in `habr_draft/`, not runnable as shipped.
+
 ### [B-072] P3 — Schema-version drift between Collector and the pipeline adapter: optional pre-publish early detection (lowered from P2 on 2026-10-20; closed 2026-10-20 on owner-accepted code, test and workflow-YAML evidence, not on an observed failing run) — RESOLVED
 
 Found: 2026-10-06, while closing G057 (LinkedIn auto-publish recovery), from the 2026-10-02
