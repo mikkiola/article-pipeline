@@ -1551,6 +1551,22 @@ def test_decisions_that_fail_the_gate_or_carry_another_date_are_not_told(monkeyp
     assert daily_publish._quiet_day_brief(briefs, "2026-09-24")[0] is None
 
 
+def test_the_material_of_a_quiet_day_merges_the_briefs_and_tells_a_commit_once(monkeypatch, tmp_path):
+    older = _brief("2026-09-23", [("radar", "s1", "stop the second check", _WHY), ("vault", "v0", "scan", None)])
+    _quiet_day(monkeypatch, tmp_path, older=older)
+    briefs = tmp_path / "data"
+    earliest = _brief("2026-09-20", [
+        ("radar", "s1", "stop the second check", _WHY), ("radar", "s2", "drop the cache", "it hid errors"),
+    ])
+    (briefs / "daily_brief_2026-09-20.json").write_text(json.dumps(earliest), encoding="utf-8")
+
+    brief, contexts, names = daily_publish._quiet_day_brief(briefs, "2026-09-24")
+
+    assert [repo["name"] for repo in brief["per_repo"]] == ["radar"]
+    assert brief["per_repo"][0]["commit_messages"] == ["stop the second check", "drop the cache"]
+    assert [c.repo for c in contexts] == ["radar"] and names == {"radar", "vault"}
+
+
 def test_a_string_flag_does_not_turn_a_normal_day_into_a_quiet_day(monkeypatch, tmp_path, capsys):
     response = {**_GOOD_CITATION, "automation_only_day": "false"}
     mocks, _ = _setup_real_validation(monkeypatch, tmp_path, response)
