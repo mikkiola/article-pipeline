@@ -429,15 +429,107 @@ def _identity_context_block(identity_state: dict, recent_posts: list) -> str:
 # decides what the next identity_state should contain; see
 # identity_state.py's own module docstring for why that update is
 # deliberately not performed here.
+_DAY_GUARD = """\
+Automation-only-day guard: before working through the five steps below,
+check whether the selected cluster's commits are entirely the output of
+an automated, scheduled process with no accompanying manual engineering
+work that day (for example, a recurring automated data or scan commit,
+with no other manual code change in the same cluster). An automated
+process's own commit structure is never evidence of the author's
+engineering judgment on that day — do not construct an engineering
+preference, discipline, or design value from its shape. If this is the
+case: do not work through the five steps below, do not write a full
+post, and respond instead with "automation_only_day" set to true,
+"post" set to an empty string, "supporting_facts" set to an empty list,
+and "reasoning" whose "fact" field states in one sentence that the
+selected cluster contains only automated output with no accompanying
+manual work that day, with its other four fields set to empty strings."""
+
+_DAY_POST_RULES = """\
+Then write "post": a single synthesized LinkedIn post of 60-200 words,
+as long as the story needs. The five steps are your reasoning, not the shape
+of the post: take from them what the story needs, in the order that reads
+best. The post is written in first
+person throughout: the person who did this work is "I"/"my", and the
+post never refers to that person in the third person — never "the
+author" or "the owner". The five reasoning fields below are not
+subject to this; only the published "post" is. Do not include a
+separate inversion or thought-experiment beat in the post.
+Let the story decide how the post opens and how it is composed (ADR-0082): do
+not reuse the opening or the composition of the recent posts above, and never
+open with a count of commits or files. Write it kind and hooking, so that a
+reader who builds software wants to read on: no hype, no blame, no lecturing.
+The post tells one change. Leave every other fact of the cluster out of it.
+Tell it as what I did: do not mention commits, and never write that a commit or
+a fix states or explains a reason. A stated reason of that change is told as the
+reason for the change, without attribution. Say what problem the change may
+address only when the story calls for it, and then as a guess in ordinary
+words, not as a fixed formula. End with a question to the reader only when it
+arises naturally from the story. Never
+write "today", "yesterday", "this morning" or "this week" about the work: the
+post is published after the work was done, and the data does not say on which
+day each commit was made. Never copy a commit subject, stated reason or stated
+effect word for word: say it in different words, in the post and in every
+other published field. Name the change, but do not write a file name or path.
+It must never present
+the TENSION, DESIGN INSIGHT, or RELEVANT PROBLEM content as an
+established, confirmed, or planned fact, and it must never state or
+imply a historical reason for a change unless that change's own stated-reason
+fact gives it. When the L2 block below lists a link for the selected
+repository, end the post with that link on its own line; otherwise write no
+link. Do not name ADR numbers as evidence."""
+
+# The quiet-day post (ADR-0083) is the fact post with other material (decisions
+# of the last days) and these two blocks in place of the two above.
+_QUIET_GUARD = """\
+Nothing-new guard: the data above holds decisions made over the last days, and
+the post of a day with no new work tells one of them. If every decision there is
+already told by one of the recent posts above, in these or other words, or none
+is specific enough, do not work through the five steps and do not write a post:
+respond with "automation_only_day" set to true, "post" set to an empty string,
+"supporting_facts" set to an empty list, and "reasoning" whose "fact" field says
+why in one sentence, with its other four fields set to empty strings."""
+
+_QUIET_POST_RULES = """\
+Then write "post": a single LinkedIn post of 40-150 words about ONE decision of
+the selected cluster, in general words. Take a contradiction, an unexpected
+observation or a recognisable human reaction from it, remove the project detail
+and keep the mechanism of what happened. A reader who builds software, designs
+architecture or writes code must recognise a situation of their own because it is
+described precisely. Too general: "Sometimes we have to make hard decisions
+under uncertainty." Precise: "Sometimes you spend a week fixing errors in a
+system, and then find that it was cheaper to switch off the feature that caused
+them." Do not reuse these two sentences. Tell one thought: do not list the parts,
+steps or safeguards of the system behind the decision. No platitudes, universal
+wisdom, motivational phrases or artificial drama. Kind and hooking, no blame, no
+lecturing. Let the story decide how the post opens and how it is composed: do not
+reuse the opening or the composition of a recent post. Never write about "the
+author" or "the owner". End with a question to the reader only when it arises
+naturally. No link, no repository, product or file name, no technical identifier,
+and never copy a commit subject, stated reason or stated effect word for word.
+Never write "today" or "yesterday" about the decision. Do not name ADR numbers.
+The post is not a report of the change: name no component, record, counter,
+limit or step of this system, and use no word that only its own project would
+use. A general retelling of a fact counts as supported by that fact."""
+
+
 def _build_fact_prompt(
     daily_brief: dict,
     identity_state: dict | None = None,
     recent_posts: list | None = None,
+    quiet: bool = False,
 ) -> str:
     clusters = build_clusters(daily_brief)
     # L2 links only for repositories that form a cluster: a repository
     # with no commits is not offered to the model at all.
-    evidence_links = _build_evidence_links([{"name": c["repo"]} for c in clusters])
+    evidence_links = [] if quiet else _build_evidence_links([{"name": c["repo"]} for c in clusters])
+    guard = _QUIET_GUARD if quiet else _DAY_GUARD
+    post_rules = _DAY_POST_RULES
+    if quiet:
+        names = ", ".join(sorted(c["repo"] for c in clusters))
+        post_rules = f"{_QUIET_POST_RULES}\nDo not use these words in the post: {names}."
+    data_label = "Real data of the last days" if quiet else "Today's real data"
+    words = "40-150" if quiet else "60-200"
     if identity_state is None:
         identity_state = identity_state_module.load_identity_state()
     if recent_posts is None:
@@ -447,7 +539,7 @@ You are drafting one LinkedIn post from a single day's real engineering
 activity. Work through five reasoning steps in order, then synthesize a
 post from them.
 
-Today's real data (DailyBrief), this is your ONLY source of facts —
+{data_label} (DailyBrief), this is your ONLY source of facts —
 never invent a fact, user, reason, pain point, metric, or product state
 not present here. The data is grouped into candidate clusters, one per
 repository that had commits today. Every fact has an ID:
@@ -490,20 +582,7 @@ Selecting a cluster:
   something was done, what it leads to, or what it means — the FACT
   step's own no-interpretation rule below still applies.
 
-Automation-only-day guard: before working through the five steps below,
-check whether the selected cluster's commits are entirely the output of
-an automated, scheduled process with no accompanying manual engineering
-work that day (for example, a recurring automated data or scan commit,
-with no other manual code change in the same cluster). An automated
-process's own commit structure is never evidence of the author's
-engineering judgment on that day — do not construct an engineering
-preference, discipline, or design value from its shape. If this is the
-case: do not work through the five steps below, do not write a full
-post, and respond instead with "automation_only_day" set to true,
-"post" set to an empty string, "supporting_facts" set to an empty list,
-and "reasoning" whose "fact" field states in one sentence that the
-selected cluster contains only automated output with no accompanying
-manual work that day, with its other four fields set to empty strings.
+{guard}
 
 Work through these five steps, in this order:
 
@@ -562,38 +641,7 @@ Work through these five steps, in this order:
    untested hypothesis, never as a confirmed fact about any market,
    product, or user.
 
-Then write "post": a single synthesized LinkedIn post of 60-200 words,
-as long as the story needs. The five steps are your reasoning, not the shape
-of the post: take from them what the story needs, in the order that reads
-best. The post is written in first
-person throughout: the person who did this work is "I"/"my", and the
-post never refers to that person in the third person — never "the
-author" or "the owner". The five reasoning fields below are not
-subject to this; only the published "post" is. Do not include a
-separate inversion or thought-experiment beat in the post.
-Let the story decide how the post opens and how it is composed (ADR-0082): do
-not reuse the opening or the composition of the recent posts above, and never
-open with a count of commits or files. Write it kind and hooking, so that a
-reader who builds software wants to read on: no hype, no blame, no lecturing.
-The post tells one change. Leave every other fact of the cluster out of it.
-Tell it as what I did: do not mention commits, and never write that a commit or
-a fix states or explains a reason. A stated reason of that change is told as the
-reason for the change, without attribution. Say what problem the change may
-address only when the story calls for it, and then as a guess in ordinary
-words, not as a fixed formula. End with a question to the reader only when it
-arises naturally from the story. Never
-write "today", "yesterday", "this morning" or "this week" about the work: the
-post is published after the work was done, and the data does not say on which
-day each commit was made. Never copy a commit subject, stated reason or stated
-effect word for word: say it in different words, in the post and in every
-other published field. Name the change, but do not write a file name or path.
-It must never present
-the TENSION, DESIGN INSIGHT, or RELEVANT PROBLEM content as an
-established, confirmed, or planned fact, and it must never state or
-imply a historical reason for a change unless that change's own stated-reason
-fact gives it. When the L2 block below lists a link for the selected
-repository, end the post with that link on its own line; otherwise write no
-link. Do not name ADR numbers as evidence.
+{post_rules}
 
 FINAL EVIDENCE CHECK — before returning your response, inspect every
 factual or causal statement in the finished post. {AGENT_FIELDS_EVIDENCE_NOTE} For each one, verify
@@ -629,7 +677,7 @@ facts). Never invent a number. Do not use diffstat or lines-changed
 counts as evidence.
 
 Style constraints, apply these strictly:
-- 60-200 words. Maximum 3 sentences per paragraph.
+- {words} words. Maximum 3 sentences per paragraph.
 - First person, active voice. No hashtags. No emoji. No greeting.
 - No motivational language, no startup clichés ("game changer",
   "revolutionary", "unlock", "supercharge"), no false certainty.
@@ -760,10 +808,11 @@ def build_prompt(
     daily_brief: dict,
     identity_state: dict | None = None,
     recent_posts: list | None = None,
+    quiet: bool = False,
 ) -> str:
     mode = daily_brief["mode"]
     if mode == "fact":
-        return _build_fact_prompt(daily_brief, identity_state, recent_posts)
+        return _build_fact_prompt(daily_brief, identity_state, recent_posts, quiet)
     if mode == "idea_fallback":
         return _build_idea_fallback_prompt(daily_brief)
     raise AuthorLLMError(f"Unknown DailyBrief mode: {mode!r} — expected 'fact' or 'idea_fallback'.")

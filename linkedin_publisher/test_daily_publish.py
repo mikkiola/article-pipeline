@@ -182,9 +182,6 @@ def _setup_main(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_publish.identity_state, "STATE_DIR", str(state_dir))
     monkeypatch.setattr(daily_publish.identity_state, "IDENTITY_STATE_FILE", str(state_dir / "identity_state.json"))
     monkeypatch.setattr(daily_publish.identity_state, "RECENT_POSTS_FILE", str(state_dir / "recent_posts.json"))
-    monkeypatch.setattr(
-        daily_publish.identity_state, "QUIET_DECISIONS_FILE", str(state_dir / "quiet_decisions.json")
-    )
 
     brief_path = tmp_path / "daily_brief_2026-09-24.json"
     brief_path.write_text(json.dumps({"date": "2026-09-24"}), encoding="utf-8")
@@ -225,7 +222,7 @@ def _setup_main(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_publish.write_verdict, "build_verdict", lambda *a, **k: "verdict")
     monkeypatch.setattr(daily_publish.write_verdict, "write_outputs", mocks["write_outputs"])
     monkeypatch.setattr(
-        daily_publish, "build_authoring_contexts", lambda units, treatments: [SimpleNamespace(claim_id="u1")]
+        daily_publish, "build_authoring_contexts", lambda units, treatments: [SimpleNamespace(claim_id="u1", commit_evidence=[])]
     )
     monkeypatch.setattr(
         daily_publish,
@@ -736,106 +733,6 @@ def test_a_fact_post_of_a_public_repository_ends_with_its_link(monkeypatch, tmp_
 
     assert published[0].endswith("\n\nhttps://github.com/mikkiola/r")
 
-
-def test_the_gate_keeps_only_repositories_whose_records_are_valid(monkeypatch):
-    monkeypatch.setattr(
-        daily_publish.collector_adapter, "check_integrity",
-        lambda name, branch, head_sha: ("valid" if name == "radar" else "invalid", "stubbed"),
-    )
-    repo = {"branch": "main", "head_sha": "a", "commit_count": 1, "diffstat": 1, "files_touched": []}
-    brief = {
-        "schema_version": daily_publish.collector_adapter.DAILY_BRIEF_SCHEMA_VERSION,
-        "mode": "fact", "date": "2026-09-24", "commit_messages": [],
-        "per_repo": [{"name": "radar", **repo}, {"name": "brain", **repo}],
-    }
-
-    assert daily_publish.repos_passing_the_gate(brief) == {"radar"}
-
-
-# --- the quiet-day post (ADR-0083) ------------------------------------------
-
-_QUIET_POST = "Something runs every day and nobody reads what it returns."
-
-
-def _quiet_setup(monkeypatch, tmp_path, quiet_response):
-    """An automation-only day with one decision in the brief; the first model
-    call reports automation only, the second returns `quiet_response`."""
-    mocks, calls = _setup_real_validation(monkeypatch, tmp_path, None)
-    (tmp_path / "daily_brief_2026-09-24.json").write_text(json.dumps({
-        "date": "2026-09-24",
-        "commit_messages": [{"repo": "radar", "sha": "s1", "subject": "stop it", "why": "it failed"}],
-    }), encoding="utf-8")
-    monkeypatch.setattr(daily_publish, "repos_passing_the_gate", lambda brief: {"radar"})
-    model = mock.Mock(side_effect=[dict(_GOOD_AUTOMATION_ONLY_RESPONSE), quiet_response])
-    monkeypatch.setattr(daily_publish.daily_linkedin_author, "call_model", model)
-    mocks["call_model"] = model
-    return mocks, calls
-
-
-def _quiet_response(post=_QUIET_POST, **over):
-    return {"no_new_thought": False, "source_decision": "decision_01", "post": post, **over}
-
-
-def test_quiet_day_publishes_to_linkedin_and_records_it(monkeypatch, tmp_path, capsys):
-    mocks, calls = _quiet_setup(monkeypatch, tmp_path, _quiet_response())
-
-    code = daily_publish.main()
-    out = capsys.readouterr().out
-
-    assert code == 0
-    assert "OUTCOME=PUBLISHED exit_code=0" in out and "post_kind: quiet_day" in out
-    assert calls == ["validate", "publish_post", "write_record"]
-    assert daily_publish.identity_state.load_recent_posts() == [_QUIET_POST]
-    assert not daily_publish._package_dir().exists(), "a quiet-day post must not reach the channels"
-    assert daily_publish.identity_state.load_quiet_decisions() == ["s1"]
-
-
-def test_a_string_flag_does_not_turn_a_normal_day_into_a_quiet_day(monkeypatch, tmp_path, capsys):
-    response = {**_GOOD_CITATION, "automation_only_day": "false"}
-    mocks, _ = _setup_real_validation(monkeypatch, tmp_path, response)
-
-    daily_publish.main()
-    out = capsys.readouterr().out
-
-    assert "OUTCOME=PUBLISHED" in out and "quiet_day" not in out
-    assert daily_publish.daily_linkedin_author.call_model.call_count == 1
-
-
-def test_quiet_day_without_a_new_thought_publishes_nothing(monkeypatch, tmp_path, capsys):
-    _, calls = _quiet_setup(
-        monkeypatch, tmp_path, {"no_new_thought": True, "source_decision": "", "post": ""}
-    )
-
-    code = daily_publish.main()
-    out = capsys.readouterr().out
-
-    assert code == 0
-    assert "OUTCOME=SKIPPED_AUTOMATION_ONLY" in out and "quiet_post: no_new_thought" in out
-    assert calls == ["validate"]
-
-
-def test_quiet_day_model_failure_fails_the_run(monkeypatch, tmp_path, capsys):
-    _, calls = _quiet_setup(monkeypatch, tmp_path, RuntimeError("api down"))
-
-    assert daily_publish.main() == 1
-    assert "OUTCOME=FAILED" in capsys.readouterr().out
-    assert calls == ["validate"]
-
-
-def test_quiet_day_post_with_a_secret_is_not_published(monkeypatch, tmp_path, capsys):
-    _, calls = _quiet_setup(monkeypatch, tmp_path, _quiet_response())
-    monkeypatch.setattr(
-        daily_publish.cross_post_projection,
-        "assert_no_secrets",
-        mock.Mock(side_effect=daily_publish.cross_post_projection.SecretFoundError(["rule"])),
-    )
-
-    assert daily_publish.main() == 1
-    assert "secret_scan_blocked" in capsys.readouterr().out
-    assert calls == ["validate"]
-
-
-# SKIPPED_AUTOMATION_ONLY
 
 def test_automation_only_day_outcome_exit_0_and_no_registry_record(monkeypatch, tmp_path, capsys):
     _setup_real_validation(monkeypatch, tmp_path, dict(_GOOD_AUTOMATION_ONLY_RESPONSE))
@@ -1522,3 +1419,168 @@ def test_R_13_a_stored_package_with_a_broken_field_stops_before_linkedin(monkeyp
 
     assert mocks["publish_post"].call_count == 1
     assert "stored_package_unusable" in capsys.readouterr().out
+
+
+# --- the quiet-day post (ADR-0083): the normal pipeline, other material ------
+
+_QUIET_POST = "Sometimes a job runs every day and nobody notices that it stopped bringing anything new."
+_WHY = "the second check fetched no new data and most of its replies were broken"
+
+
+def _brief(date, commits):
+    """A schema 3 brief as Collector writes it; `commits` is [(repo, sha, subject, why)]."""
+    repos = sorted({repo for repo, *_ in commits})
+    return {
+        "schema_version": daily_publish.collector_adapter.DAILY_BRIEF_SCHEMA_VERSION,
+        "mode": "fact",
+        "date": date,
+        "per_repo": [
+            {"name": name, "branch": "main", "head_sha": "a", "diffstat": 1, "files_touched": ["src/check.py"],
+             "commit_count": sum(1 for repo, *_ in commits if repo == name)}
+            for name in repos
+        ],
+        "commit_messages": [
+            {"repo": repo, "sha": sha, "subject": subject, **({"why": why} if why else {})}
+            for repo, sha, subject, why in commits
+        ],
+    }
+
+
+_DAY_ANSWER = {
+    "automation_only_day": True, "post": "", "selected_cluster": "vault", "supporting_facts": [],
+    "reasoning": {"fact": "automated only", "tension": "", "design_insight": "", "personal_position": "",
+                  "relevant_problem": ""},
+}
+
+
+def _quiet_answer(post=_QUIET_POST, **over):
+    return {**_GOOD_CITATION, "post": post, "selected_cluster": "radar", "supporting_facts": ["radar:fact_01"], **over}
+
+
+def _quiet_day(monkeypatch, tmp_path, *answers, invalid=(), older=None):
+    """An automation-only day with one stated decision in the brief of the day
+    before. Everything from the adapter to the Registry is real; the model,
+    GitHub and LinkedIn are stubs."""
+    briefs = tmp_path / "data"
+    briefs.mkdir()
+    today = _brief("2026-09-24", [("vault", "v1", "scan", None)])
+    (briefs / "daily_brief_2026-09-24.json").write_text(json.dumps(today), encoding="utf-8")
+    older = older or _brief("2026-09-23", [("radar", "s1", "stop the second check", _WHY)])
+    (briefs / "daily_brief_2026-09-23.json").write_text(json.dumps(older), encoding="utf-8")
+    (briefs / "daily_brief_2026-09-22.json").write_text("not json", encoding="utf-8")
+
+    state = tmp_path / "state"
+    monkeypatch.setattr(daily_publish.registry_writer, "OUTPUT_DIR", str(tmp_path / "output"))
+    monkeypatch.setattr(daily_publish.identity_state, "STATE_DIR", str(state))
+    monkeypatch.setattr(daily_publish.identity_state, "IDENTITY_STATE_FILE", str(state / "identity_state.json"))
+    monkeypatch.setattr(daily_publish.identity_state, "RECENT_POSTS_FILE", str(state / "recent_posts.json"))
+    monkeypatch.setattr(
+        daily_publish, "parse_args",
+        lambda: argparse.Namespace(daily_brief_path=str(briefs / "daily_brief_2026-09-24.json")),
+    )
+    monkeypatch.setattr(daily_publish, "check_safety_pause_state", lambda: daily_publish.SafetyPauseState.CLOSED)
+    monkeypatch.setattr(daily_publish.linkedin_client, "check_token_preflight", lambda: None)
+    monkeypatch.setattr(daily_publish.daily_linkedin_author, "_check_repo_visibility", lambda name: True)
+    monkeypatch.setattr(daily_publish.write_verdict, "write_outputs", lambda *a, **k: "verdict")
+    monkeypatch.setattr(
+        daily_publish.collector_adapter, "check_integrity",
+        lambda name, branch, head_sha: ("invalid" if name in invalid else "valid", "stubbed"),
+    )
+    mocks = {"publish_post": mock.Mock(return_value=_POST_URL), "call_model": mock.Mock(side_effect=list(answers))}
+    monkeypatch.setattr(daily_publish.linkedin_client, "publish_post", mocks["publish_post"])
+    monkeypatch.setattr(daily_publish.daily_linkedin_author, "call_model", mocks["call_model"])
+    return mocks
+
+
+def test_a_quiet_day_publishes_through_the_normal_pipeline(monkeypatch, tmp_path, capsys):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, _quiet_answer())
+
+    assert daily_publish.main() == 0
+
+    assert "OUTCOME=PUBLISHED" in capsys.readouterr().out
+    mocks["publish_post"].assert_called_once_with(_QUIET_POST)  # no repository link is appended
+    prompt = mocks["call_model"].call_args_list[1].args[0]
+    assert _WHY in prompt and "Nothing-new guard" in prompt and "https://github.com/" not in prompt
+    package = json.loads((daily_publish._package_dir() / f"{_CONTENT_ID}.json").read_text(encoding="utf-8"))
+    assert package["agent_ready"] is False and package["agent_failure_reason"] == "linkedin_only_format"
+    assert daily_publish.identity_state.load_recent_posts() == [_QUIET_POST]
+    assert daily_publish.registry_writer.read_record(_CONTENT_ID).gate_status == "pass"
+
+
+def test_a_retry_of_a_quiet_day_publishes_the_stored_text(monkeypatch, tmp_path):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, _quiet_answer())
+    mocks["publish_post"].side_effect = [RuntimeError("LinkedIn is down"), _POST_URL]
+
+    assert daily_publish.main() == 1
+    assert daily_publish.main() == 0
+
+    assert [c.args[0] for c in mocks["publish_post"].call_args_list] == [_QUIET_POST, _QUIET_POST]
+    assert mocks["call_model"].call_count == 2, "the retry makes no model call"
+
+
+@pytest.mark.parametrize(
+    "answer, reason",
+    [
+        (_DAY_ANSWER | {"selected_cluster": "radar"}, "nothing new to tell"),
+        (_quiet_answer("I stopped checking Radar when it stopped helping."), "repository name"),
+        (_quiet_answer(f"I learned that {_WHY}."), "verbatim commit text"),
+        (_quiet_answer("I wrote it up at https://example.com for you."), "holds a link"),
+    ],
+)
+def test_a_quiet_day_without_a_usable_post_publishes_nothing(monkeypatch, tmp_path, capsys, answer, reason):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, answer)
+
+    assert daily_publish.main() == 0
+    out = capsys.readouterr().out
+
+    assert "OUTCOME=SKIPPED_AUTOMATION_ONLY" in out and reason in out
+    mocks["publish_post"].assert_not_called()
+    assert not daily_publish._package_dir().exists()
+
+
+def test_decisions_that_fail_the_gate_or_carry_another_date_are_not_told(monkeypatch, tmp_path, capsys):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, invalid=("radar",))
+
+    assert daily_publish.main() == 0
+    assert "no decision in the window" in capsys.readouterr().out
+    assert mocks["call_model"].call_count == 1
+
+    wrong_date = _brief("2026-09-01", [("radar", "s1", "stop the second check", _WHY)])
+    briefs = Path(daily_publish.parse_args().daily_brief_path).parent
+    (briefs / "daily_brief_2026-09-23.json").write_text(json.dumps(wrong_date), encoding="utf-8")
+    assert daily_publish._quiet_day_brief(briefs, "2026-09-24")[0] is None
+
+
+def test_a_string_flag_does_not_turn_a_normal_day_into_a_quiet_day(monkeypatch, tmp_path, capsys):
+    response = {**_GOOD_CITATION, "automation_only_day": "false"}
+    mocks, _ = _setup_real_validation(monkeypatch, tmp_path, response)
+
+    daily_publish.main()
+    out = capsys.readouterr().out
+
+    assert "OUTCOME=PUBLISHED" in out and "quiet_day" not in out
+    assert daily_publish.daily_linkedin_author.call_model.call_count == 1
+
+
+def test_a_broken_quiet_answer_fails_the_run(monkeypatch, tmp_path, capsys):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, {"post": "x"})
+
+    assert daily_publish.main() == 1
+
+    assert "AuthorLLMError" in capsys.readouterr().out
+    mocks["publish_post"].assert_not_called()
+
+
+def test_a_quiet_post_with_a_secret_is_not_published(monkeypatch, tmp_path, capsys):
+    mocks = _quiet_day(monkeypatch, tmp_path, _DAY_ANSWER, _quiet_answer())
+
+    def found(texts):
+        raise daily_publish.cross_post_projection.SecretFoundError(["rule-x"])
+
+    monkeypatch.setattr(daily_publish.cross_post_projection, "assert_no_secrets", found)
+
+    assert daily_publish.main() == 1
+
+    assert "secret_scan_blocked" in capsys.readouterr().out
+    mocks["publish_post"].assert_not_called()
+    assert not daily_publish._package_dir().exists()

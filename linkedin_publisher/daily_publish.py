@@ -50,10 +50,11 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 import traceback
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 
@@ -71,7 +72,6 @@ from authoring_context import build_authoring_contexts  # noqa: E402
 from linkedin_verdict_reader import build_daily_brief_from_authoring_contexts  # noqa: E402
 import daily_linkedin_author  # noqa: E402
 import identity_state  # noqa: E402
-import quiet_day_post  # noqa: E402
 
 sys.path.insert(0, str(_REPO_ROOT))
 from cross_post import package as cross_post_package  # noqa: E402
@@ -109,6 +109,10 @@ import linkedin_client  # noqa: E402
 from safety_pause import SafetyPauseState, check_safety_pause_state  # noqa: E402
 
 GATE_VERSION = "v1"
+# The quiet-day post (ADR-0083): "the last 5 days", and the reason a package of
+# that format gives for having no agent fields.
+QUIET_WINDOW_DAYS = 5
+LINKEDIN_ONLY = "linkedin_only_format"
 
 # Where a caller (the scheduled workflow) wants the machine-readable
 # outcome. Deliberately NOT inside the Registry output directory: an
@@ -176,18 +180,6 @@ def resolve_daily_brief_path(
     )
     date_token = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     return root / "collector" / "data" / f"daily_brief_{date_token}.json"
-
-
-def repos_passing_the_gate(brief: dict) -> set[str]:
-    """The repositories of a brief whose records pass the adapter's integrity
-    check and pre_filter: the gate today's brief passes before the Author. The
-    quiet-day post applies it to the older briefs it reads (ADR-0083)."""
-    units = collector_adapter.adapt_daily_brief(brief)
-    included = {
-        result["claim_id"] for result in pre_filter.run_pre_filter(units)
-        if result["pre_filter_classification"] == "include"
-    }
-    return {unit.metadata["repo"] for unit in units if unit.unit_id in included}
 
 
 def build_content_id(date: str) -> str:
@@ -446,6 +438,97 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _claim_treatments(units: list, pre_filter_results: list[dict]) -> list[dict]:
+    """One claim treatment per unit, from its pre_filter result."""
+    results_by_id = {r["claim_id"]: r for r in pre_filter_results}
+    claim_treatments = []
+    for unit in units:
+        pf = results_by_id[unit.unit_id]
+        if pf["pre_filter_classification"] == "include":
+            treatment = framing.build_claim_treatment(
+                claim_id=unit.unit_id,
+                pre_filter_classification=pf["pre_filter_classification"],
+                pre_filter_reason=pf["reason"],
+                framing=_restatement_framing(unit.metadata),
+                derivation_kind="restatement",
+                source_status_snapshot={
+                    "integrity_status": unit.integrity_status,
+                    "corroboration_status": unit.corroboration_status,
+                },
+            )
+        else:
+            treatment = framing.build_claim_treatment(
+                claim_id=unit.unit_id,
+                pre_filter_classification=pf["pre_filter_classification"],
+                pre_filter_reason=pf["reason"],
+            )
+        claim_treatments.append(treatment)
+    return claim_treatments
+
+
+def _quiet_day_brief(brief_dir: Path, date: str) -> tuple[dict | None, list, set[str]]:
+    """The material of a quiet-day post (ADR-0083): the commits with a stated
+    reason of the last QUIET_WINDOW_DAYS briefs, passed through the adapter,
+    gate and authoring contexts of a normal day. Returns (brief in the Author's
+    format or None, its authoring contexts, every repository name seen)."""
+    day = datetime.strptime(date, "%Y-%m-%d").date()
+    commits: dict[str, dict] = {}
+    contexts_by_repo: dict[str, object] = {}
+    files: dict[str, set] = {}
+    names: set[str] = set()
+    for back in range(QUIET_WINDOW_DAYS):
+        expected = (day - timedelta(days=back)).isoformat()
+        try:
+            brief = json.loads((brief_dir / f"daily_brief_{expected}.json").read_text(encoding="utf-8"))
+            if brief["date"] != expected:
+                raise ValueError("the brief holds another date")
+            units = collector_adapter.adapt_daily_brief(brief)
+            treatments = _claim_treatments(units, pre_filter.run_pre_filter(units))
+            contexts = build_authoring_contexts(units, treatments)
+        except FileNotFoundError:
+            continue
+        except Exception as error:  # noqa: BLE001 — an unusable older brief gives no material
+            print(f"WARNING: quiet-day post skips the brief of {expected}: {type(error).__name__}")
+            continue
+        names.update(unit.metadata["repo"] for unit in units)
+        if len(contexts) < len(units):
+            print(f"quiet-day post: {len(units) - len(contexts)} repository record(s) of {expected} did not pass the gate")
+        for context in contexts:
+            for entry in context.commit_evidence:
+                if entry.get("why") and entry["sha"] not in commits:
+                    commits[entry["sha"]] = {**entry, "repo": context.repo}
+                    contexts_by_repo.setdefault(context.repo, context)
+                    files.setdefault(context.repo, set()).update(context.files_touched)
+    merged = []
+    for repo, context in contexts_by_repo.items():
+        evidence = [{k: v for k, v in c.items() if k != "repo"} for c in commits.values() if c["repo"] == repo]
+        merged.append(context.model_copy(update={
+            "commit_count": len(evidence),
+            "files_touched": sorted(files[repo]),
+            "commit_messages": [e["subject"] for e in evidence],
+            "commit_evidence": evidence,
+        }))
+    if not merged:
+        return None, [], names
+    return build_daily_brief_from_authoring_contexts(merged, date=date), merged, names
+
+
+def _quiet_refusal(post: str, brief: dict, repo_names: set[str]) -> str | None:
+    """Why a quiet-day post must not be published, or None. It holds no link,
+    and the public-value check of the agent channels applies with every
+    repository counted as private."""
+    if re.search(r"https?://|\bwww\.", post, re.IGNORECASE):
+        return "post holds a link"
+    terms = cross_post_package.collect_internal_terms(brief, lambda name: False)
+    directories = collector_adapter.GITHUB_REPO_FOR_DIRECTORY
+    terms["private_repos"] = sorted(repo_names | {directories.get(name, name) for name in repo_names})
+    try:
+        cross_post_projection.check_public_values({"post": post, "internal_terms": terms})
+    except cross_post_projection.ProjectionError as error:
+        return str(error)
+    return None
+
+
 def run() -> RunResult:
     """One scheduled run, resolved to exactly one Outcome. Unexpected
     failures propagate as exceptions; main() turns them into FAILED."""
@@ -512,29 +595,7 @@ def run() -> RunResult:
         print(f"Bootstrap gate blocked — no publish. Registry record: {path}")
         return RunResult(block.outcome, {**block.diagnostics, "registry_record": path})
 
-    results_by_id = {r["claim_id"]: r for r in pre_filter_results}
-    claim_treatments = []
-    for unit in units:
-        pf = results_by_id[unit.unit_id]
-        if pf["pre_filter_classification"] == "include":
-            treatment = framing.build_claim_treatment(
-                claim_id=unit.unit_id,
-                pre_filter_classification=pf["pre_filter_classification"],
-                pre_filter_reason=pf["reason"],
-                framing=_restatement_framing(unit.metadata),
-                derivation_kind="restatement",
-                source_status_snapshot={
-                    "integrity_status": unit.integrity_status,
-                    "corroboration_status": unit.corroboration_status,
-                },
-            )
-        else:
-            treatment = framing.build_claim_treatment(
-                claim_id=unit.unit_id,
-                pre_filter_classification=pf["pre_filter_classification"],
-                pre_filter_reason=pf["reason"],
-            )
-        claim_treatments.append(treatment)
+    claim_treatments = _claim_treatments(units, pre_filter_results)
 
     run_id = now.strftime("%Y%m%dT%H%M%S")
     verdict = write_verdict.build_verdict(run_id, gate_result, claim_treatments)
@@ -595,9 +656,13 @@ def run() -> RunResult:
             daily_brief_shaped, identity_state=author_identity_state, recent_posts=recent_posts
         )
         response = daily_linkedin_author.call_model(prompt)
-    daily_linkedin_author.validate_structured_response(
-        response, daily_brief_shaped["mode"], daily_brief_shaped
-    )
+    # A stored quiet-day package was checked against its own material before it
+    # was saved; today's brief does not hold that material.
+    quiet = stored_package is not None and stored_package.get("agent_failure_reason") == LINKEDIN_ONLY
+    if not quiet:
+        daily_linkedin_author.validate_structured_response(
+            response, daily_brief_shaped["mode"], daily_brief_shaped
+        )
 
     # Prompt-level automation-only-day guard (ADR-0059 Decision point 7):
     # the model still gets called (unlike [B-069]'s own, still-unbuilt
@@ -608,34 +673,37 @@ def run() -> RunResult:
     # inventing a third value would mean changing that schema. The outcome
     # is reported through the run outcome only; a Registry record type for
     # it is [B-076], not built.
-    quiet_post, quiet_sha = None, None
     # The same strict test as validate_structured_response: only a boolean True.
     if response.get("automation_only_day") is True:
-        # ADR-0083: a day with automated commits only gets a post about one
-        # decision of the last days, when there is a new thought to tell.
-        decisions, repo_names, file_names = quiet_day_post.load_decisions(
-            Path(daily_brief_path).parent, daily_brief["date"], repos_passing_the_gate
+        # ADR-0083: the same Author and checks, with the decisions of the last
+        # days as material. "Nothing new to tell" is the same answer.
+        quiet_brief, quiet_contexts, repo_names = _quiet_day_brief(
+            Path(daily_brief_path).parent, daily_brief["date"]
         )
-        quiet_post, quiet_reason, quiet_sha = quiet_day_post.generate(
-            decisions, repo_names, file_names, identity_state.load_recent_posts(),
-            daily_linkedin_author.call_model, identity_state.load_quiet_decisions()
-        )
-        if quiet_post is None:
-            print(
-                f"Automation-only day detected (selected_cluster="
-                f"{response.get('selected_cluster')!r}) — no quiet-day post ({quiet_reason}), "
-                f"no publish attempted, no Registry record written."
-            )
+        refusal = "no decision in the window"
+        if quiet_brief is not None:
+            response = daily_linkedin_author.call_model(daily_linkedin_author.build_prompt(
+                quiet_brief, identity_state=author_identity_state, recent_posts=recent_posts, quiet=True
+            ))
+            daily_linkedin_author.validate_structured_response(response, "fact", quiet_brief)
+            if response.get("automation_only_day") is True:
+                refusal = "nothing new to tell"
+            else:
+                refusal = _quiet_refusal(response["post"], quiet_brief, repo_names)
+        if refusal is not None:
+            print(f"Automation-only day detected (selected_cluster={response.get('selected_cluster')!r}) "
+                  f"— no quiet-day post ({refusal}), no publish attempted, no Registry record written.")
             return RunResult(
                 Outcome.SKIPPED_AUTOMATION_ONLY,
-                {"selected_cluster": response.get("selected_cluster"), "quiet_post": quiet_reason},
+                {"selected_cluster": response.get("selected_cluster"), "quiet_post": refusal},
             )
         print("Automation-only day — publishing a quiet-day post to LinkedIn only.")
+        quiet, daily_brief_shaped, contexts = True, quiet_brief, quiet_contexts
 
-    post_text = response["post"] if quiet_post is None else quiet_post
+    post_text = response["post"]
     # A stored package holds the text every channel must carry; a fresh fact
     # post gets the public link the model may have left out (ADR-0082).
-    if quiet_post is None and stored_package is None and daily_brief_shaped["mode"] == "fact":
+    if not quiet and stored_package is None and daily_brief_shaped["mode"] == "fact":
         post_text = daily_linkedin_author.with_public_link(post_text, response["selected_cluster"])
         response = {**response, "post": post_text}
 
@@ -664,10 +732,10 @@ def run() -> RunResult:
         agent_summary = stored_package.get("agent_summary")
         agent_failure_reason = stored_package.get("agent_failure_reason")
         package_path = str(cross_post_package.package_path(content_id, _package_dir()))
-    elif quiet_post is not None:
-        # LinkedIn only (ADR-0083): no agent fields and no package, so the
-        # delivery step has nothing to send.
-        agent_summary, agent_failure_reason = None, None
+    elif quiet:
+        # LinkedIn only (ADR-0083): the package stays without agent fields, so
+        # the delivery step counts it as not ready and sends nothing.
+        agent_summary, agent_failure_reason = None, LINKEDIN_ONLY
     else:
         agent_summary, agent_failure_reason = _check_agent_fields(
             response, daily_brief_shaped, post_text, content_id
@@ -679,7 +747,7 @@ def run() -> RunResult:
     if stop is not None:
         return stop
 
-    if stored_package is None and quiet_post is None:
+    if stored_package is None:
         try:
             if claim_id_error is not None:
                 raise claim_id_error
@@ -712,8 +780,8 @@ def run() -> RunResult:
         "package": package_path,
         "delivery_refusal": _delivery_refusal(package),
     }
-    if quiet_post is not None:
-        agent_report = {"post_kind": "quiet_day"}
+    if quiet:
+        agent_report["post_kind"] = "quiet_day"
 
     try:
         post_url = linkedin_client.publish_post(post_text)
@@ -742,14 +810,6 @@ def run() -> RunResult:
     # explains why this file, not PublicationRecord, is where this
     # lives. Only reached after a real publish succeeded above, so
     # every stored entry is genuinely published, never a draft.
-    if quiet_post is not None:
-        try:
-            identity_state.append_quiet_decision(quiet_sha)
-        except Exception as error:  # noqa: BLE001 — reported, never retried
-            persistence_failures.append(
-                {"stage": "quiet_decisions", "error": f"{type(error).__name__}: {error}"}
-            )
-
     try:
         identity_state.append_recent_post(post_text)
     except Exception as error:  # noqa: BLE001 — reported, never retried

@@ -23,57 +23,61 @@ Accepted.
 
 ## Decision
 
-When the fact-mode response reports an automation-only day, the run makes one
-more model call with its own prompt (`author/quiet_day_post.py`):
+A quiet day uses the pipeline of a normal day. When the fact-mode response
+reports an automation-only day, `linkedin_publisher/daily_publish.py` changes two
+things and nothing else:
 
-- the facts are the commits with a stated reason in the briefs of the last five
-  days, of repositories whose records pass the same integrity gate as today's
-  brief;
-- the model tells one of them in general words, or says that there is no new
-  thought;
-- a decision that already gave a post is not offered again
-  (`quiet_decisions.json` in the Author state), and a copy of a recent post is
-  rejected;
-- the post is plain prose: the run rejects a link, a repository name, a file
-  name, a technical name, six words in a row from a commit text, or a broken
-  voice rule;
-- the post goes to LinkedIn, with a pass record and the recent-posts state, and
-  has no package, so no agent channel receives it (the Owner's exception to
-  R-01).
+- **Material:** the commits with a stated reason in the briefs of the last five
+  days, passed through the same adapter, gate and authoring contexts as today's
+  brief.
+- **Instruction:** the same fact prompt with a "nothing new to tell" guard and
+  quiet-day post rules in place of the day's, and no repository link.
 
-Without a decision, a new thought or a usable post, the outcome stays
+The response then goes through the same validation, secret scan, package,
+publication, recent-posts state, Registry record and retry. Three differences
+follow from the Owner's requirements:
+
+- the post is not published when it holds a link, or when the public-value check
+  of the agent channels refuses it with every repository counted as private
+  (no names, no verbatim commit text, no file name);
+- the package holds no agent fields (`linkedin_only_format`), so no agent channel
+  receives it (the exception to R-01);
+- a retry publishes the stored text without checking it against today's brief,
+  which does not hold its material.
+
+Without material, a new thought or a usable post, the outcome stays
 `SKIPPED_AUTOMATION_ONLY` and the diagnostics name the reason.
 
 ## Alternatives & Rationale
 
-- One prompt for both formats. Rejected: the Owner asked for two separate
-  formats, and the fact response would need a second shape.
+- A separate quiet-day generator with its own prompt, checks and state. Built
+  first and removed: it went around the integrity gate and the stored package,
+  and every serious review finding was in it.
 - Detect the quiet day without a model call. Rejected: commits without trailers
   are often manual work.
 
 ## Consequences
 
-- A quiet day costs one more model call of the same model.
-- A quiet day also reads GitHub to check the records of the older briefs.
-- The plain-prose check reads shapes, so it can refuse harmless text such as
-  "and/or". A refused post is a skipped day.
+- A quiet day costs a second model call of the same model, with about twice the
+  input of the first.
 - Decisions of private repositories are part of the prompt.
-- The code checks names, links, copied text and a reused decision. It cannot
-  check meaning: a project detail told in plain words, the same thought told in
-  other words and a platitude pass the checks; only the prompt keeps them out.
-  A second model call as a judge is not built: the experiment earns no money,
-  and the judge would be one more model opinion.
-- Known limit: when the Registry write fails after a publish, a rerun of the
-  same day can publish a second, different post, because no package pins the
-  text.
+- As in the ordinary format, rules about meaning are held by the prompt only:
+  repeating a thought or a decision, project detail told in plain words,
+  platitudes. The recent posts in the prompt cover the whole five-day window.
+- The public-value check does not catch a partial copy of a commit text, a
+  technical identifier that is no file name, or a name inside a hyphenated word.
+- A quiet-day post may be refused for an ordinary word that is also a repository
+  name (for example "brain" or "collector"). A refused post is a skipped day.
 
 ## Confirmation & Revisit
 
-- `python3 -m pytest author linkedin_publisher -q -k quiet` shows the path with a
-  stubbed model.
-- Not verified: a real model call, and that its posts are general and not banal.
+- `python3 -m pytest linkedin_publisher -q -k quiet` shows the path with a stubbed
+  model and stubbed GitHub.
+- A local run on stored briefs with the real model produced a post that passed
+  the checks (2026-12-30). No quiet-day post has been published.
 - Revisit after the first published quiet-day posts.
 
 ## Source
 
-Project thread of 2026-12-29 (the Owner accepted the format and an example).
+Project thread of 2026-12-29 and 2026-12-30 (the Owner accepted the format and an
+example, then asked for one shared mechanism).

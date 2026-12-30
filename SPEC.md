@@ -217,8 +217,8 @@ with the post URL preserved in the diagnostics; the run neither
 retries nor publishes a second time. `SKIPPED_AUTOMATION_ONLY`
 writes no Registry record (a record type for it is `[B-076]`, not
 built). A day with only automated commits gets a quiet-day post on
-LinkedIn only, with a `pass` record (ADR-0083); it is not a material of
-M10, so it has no package and no agent channel receives it (Owner,
+LinkedIn only, with a `pass` record (ADR-0083). Its package holds no agent
+fields (`linkedin_only_format`), so no agent channel receives it (Owner,
 2026-12-29). The run resolves to `SKIPPED_AUTOMATION_ONLY` only when
 there is no decision, no new thought or no usable post. Known limit: the `FAILED_INTEGRITY` diagnostic lives only in
 the run outcome, the job summary and the run log, within the GitHub
