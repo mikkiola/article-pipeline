@@ -20,7 +20,7 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), which gives its 
 | Evidence package (search-backed claim checking) | `evidence_package/` | Implemented; pilot-scale results only |
 | Strategy layer (source integrity, verdict) | `strategy_layer/` | Implemented for commit data from Collector. `strategy_layer/adapters/` holds one adapter, for Collector; a Brain adapter is not built (`docs/ARCHITECTURE.md`). Import boundary enforced in CI |
 | Author (LinkedIn daily post, Habr draft) | `author/` | LinkedIn daily post: implemented, calls the Anthropic API. Habr: authoring code exists (`author/habr_weekly_author.py`), no Habr run was verified for this README |
-| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; publishes on a schedule from the private runtime repository. On a day with only automated commits it publishes a post about one decision of the last five days |
+| LinkedIn publisher and publication registry | `linkedin_publisher/`, `publication_registry/` | Implemented; publishes on a schedule from the private runtime repository. On a day with only automated commits it publishes a post about one decision of the last five days, or nothing when there is no new thought |
 | Delivery to DEV, GitHub Markdown and GitHub Pages | `cross_post/` | Code and offline tests only; a real run of any channel is not verified. The daily publish run stores a package for it before the LinkedIn post; a failed package write is reported and does not stop the post, but a stored package that cannot be used or holds other content stops the run before LinkedIn. Switches: [runbook](docs/runbook-agent-channels.md) |
 | Owner verdict capture | `verdict/` | Implemented; append-only verdict events |
 | Habr draft run | `habr_draft/` | Code exists. Not runnable as shipped: paid calls are disabled and required configuration is unset (`habr_draft/acceptance_config.json`, `habr_draft/run_habr_draft.py`) |
@@ -33,7 +33,7 @@ Status comes from [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), which gives its 
 |---|---|
 | Input | A daily brief JSON produced by Collector (a separate telemetry tool, no LLM): commit messages per repository, with the branch-tip SHA of each |
 | Command | `python3 linkedin_publisher/daily_publish.py [--daily-brief-path FILE]` reads the Collector brief, runs the integrity gate, generates one post and publishes it. The generator it uses, `python3 author/daily_linkedin_author.py <DailyBrief-shaped JSON>`, takes a prepared file from a Strategy Layer run and does not read Collector's file directly; each script accepts `--help` |
-| Output | A post whose cited facts were checked against the brief, ending with the repository link when the repository is public; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
+| Output | A post whose cited facts were checked against the brief; an ordinary post gets the repository link added at its end when the repository is public and the text has none; after publishing, a registry record keyed by content ID. The author script alone writes a draft and publishes nothing |
 | Needs | Python 3.14, `ANTHROPIC_API_KEY_DAILY_AUTHOR` for drafting, `GITHUB_APP_TOKEN` for the Collector adapter's source-integrity check (it calls the GitHub compare API) and for the repository visibility check, LinkedIn credentials for publishing |
 
 Command lines above were read from the code, not run for this README.
