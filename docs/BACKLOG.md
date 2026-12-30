@@ -4041,3 +4041,19 @@ The daily brief holds a date and a `1.day` window, no date per commit.
 
 **Source.** Reading of the stored package and of `git log`, project thread,
 2026-12-27.
+
+### [B-097] P3 — Open MEDIUM findings of the external review of the two post formats
+
+Found: 2026-12-30. Review of e4ae4c4..4c285fd: PASS, four MEDIUM.
+
+- [ ] A quiet-day post passes with a link that has no scheme
+      (`example.com/guide`): `_quiet_refusal` in
+      `linkedin_publisher/daily_publish.py`.
+- [ ] The nothing-new guard of the quiet prompt does not tell the model to leave
+      out an already told decision when a new one is also there.
+- [ ] `with_public_link` uses the directory name, so a post about `radar-vault`
+      gets no link to `radar` (`GITHUB_REPO_FOR_DIRECTORY` holds the mapping).
+- [ ] A quiet day makes a second model call: the first call finds that the day
+      is automated. One call needs both materials in the ordinary prompt.
+
+**Source.** Codex review, project thread, 2026-12-30.
